@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Leelee">
+  <meta name="application-name" content="Leelee's World">
+  <meta name="theme-color" content="#6EC6FF">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="A friendly offline learning game for toddlers: animals, letters, and numbers.">
+  <title>Leelee's World</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <div class="backdrop" aria-hidden="true">
+      <div class="sun"></div>
+      <div class="cloud c1"></div>
+      <div class="cloud c2"></div>
+      <div class="cloud c3"></div>
+      <div class="hills"></div>
+    </div>
+
+    <div id="star-tray" class="star-tray" aria-hidden="true"></div>
+
+    <section id="screen-start" class="screen is-active" aria-label="Start">
+      <div id="start-mascot" class="start-mascot mascot-bounce"></div>
+      <h1 class="title">Leelee's World</h1>
+      <button type="button" id="btn-start" class="btn-play" aria-label="Play">
+        <span class="play-tri" aria-hidden="true"></span>
+      </button>
+    </section>
+
+    <section id="screen-home" class="screen" hidden aria-label="Choose a world">
+      <div class="home-top">
+        <button type="button" id="btn-stickers" class="btn-stickers" aria-label="Sticker book"></button>
+        <div id="home-mascot" class="home-mascot"></div>
+      </div>
+      <div class="world-col">
+        <button type="button" id="btn-world-animals" class="world-card world-animals" aria-label="Animals"></button>
+        <button type="button" id="btn-world-letters" class="world-card world-letters" aria-label="Letters"></button>
+        <button type="button" id="btn-world-numbers" class="world-card world-numbers" aria-label="Numbers"></button>
+      </div>
+    </section>
+
+    <section id="screen-world" class="screen" hidden aria-label="Choose an activity">
+      <div class="mode-row">
+        <button type="button" id="btn-explore" class="mode-card mode-explore" aria-label="Explore"></button>
+        <button type="button" id="btn-find" class="mode-card mode-find" aria-label="Find it"></button>
+      </div>
+    </section>
+
+    <section id="screen-explore" class="screen" hidden aria-label="Explore">
+      <div id="explore-grid" class="explore-grid"></div>
+      <div id="explore-pager" class="pager" hidden>
+        <button type="button" id="btn-prev" class="pager-btn" aria-label="Previous">
+          <span class="chev left"></span>
+        </button>
+        <button type="button" id="btn-next" class="pager-btn" aria-label="Next">
+          <span class="chev right"></span>
+        </button>
+      </div>
+    </section>
+
+    <section id="screen-find" class="screen screen-find" hidden aria-label="Find it">
+      <div id="find-prompt" class="find-prompt">
+        <div id="find-mascot" class="find-mascot"></div>
+        <div id="find-target" class="find-target"></div>
+      </div>
+      <div id="find-choices" class="find-choices"></div>
+    </section>
+
+    <section id="screen-count" class="screen" hidden aria-label="Count">
+      <div id="count-numeral" class="count-numeral">1</div>
+      <div id="count-objects" class="count-objects"></div>
+    </section>
+
+    <section id="screen-stickers" class="screen" hidden aria-label="Stickers">
+      <div id="sticker-grid" class="sticker-grid"></div>
+      <div class="pager">
+        <button type="button" id="btn-sticker-prev" class="pager-btn" aria-label="Previous">
+          <span class="chev left"></span>
+        </button>
+        <button type="button" id="btn-sticker-next" class="pager-btn" aria-label="Next">
+          <span class="chev right"></span>
+        </button>
+      </div>
+    </section>
+
+    <div id="spotlight" class="spotlight" hidden>
+      <div id="spotlight-bubble" class="spotlight-bubble">
+        <div id="spotlight-letter" class="spotlight-letter" hidden></div>
+        <div id="spotlight-art" class="spotlight-art"></div>
+      </div>
+    </div>
+
+    <div id="celebrate" class="celebrate" hidden>
+      <div id="celebrate-mascot" class="celebrate-mascot mascot-bounce"></div>
+      <div id="celebrate-stars" class="celebrate-stars"></div>
+      <button type="button" id="btn-replay" class="btn-replay" aria-label="Play again"></button>
+    </div>
+
+    <div id="confetti" class="confetti" aria-hidden="true"></div>
+
+    <button type="button" id="btn-home" class="parent-home" hidden aria-label="Hold to go home">
+      <svg class="hold-ring" viewBox="0 0 36 36" aria-hidden="true">
+        <circle class="ring-bg" cx="18" cy="18" r="15"></circle>
+        <circle class="ring-fg" cx="18" cy="18" r="15"></circle>
+      </svg>
+      <svg class="home-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-8.5Z"></path>
+      </svg>
+    </button>
+  </div>
+  <script src="./js/art.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

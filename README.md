@@ -1,0 +1,45 @@
+# Leelee's World
+
+A full-screen, touch-only learning game for a 2-year-old. Leo the lion guides short activities about **animal sounds**, **letters (A–Z)**, and **numbers (1–10)**. Stars and stickers celebrate every success. Nothing ever “fails.”
+
+It is a self-contained static site. After the first visit, a service worker keeps everything (including voices) cached so it works **offline**, with no external network calls.
+
+Open in the tablet browser:
+
+https://alshaket.github.io/leelee-animals/
+
+## Install on an iPad (Safari)
+
+1. Open the link in **Safari** (not Chrome or another app).
+2. Tap the **Share** button, then **Add to Home Screen**.
+3. Tap Add. The Leelee icon appears on the Home Screen and opens full-screen, like an app.
+4. After the first load, it works without Wi-Fi.
+
+## Install on an Amazon Fire tablet (Silk)
+
+1. Open the link in the **Silk** browser.
+2. Tap the **menu** (three dots) in the top-right corner.
+3. Tap **Add to Home Screen**. (On some Fire OS versions this is under **Tools**, or the menu says **Install** / **Add to Fire Tablet**.)
+4. Choose Add. The icon lands on the Fire home screen.
+5. After the first load, it works offline. If Silk still opens a browser chrome, that’s okay — the game is still full-screen and playable.
+
+## How to play
+
+- The big green button starts the game and turns sound on (needed on iPad and Fire).
+- Home has three worlds: **Animals**, **Letters (ABC)**, and **Numbers (123)**.
+- In each world, the **magnifying glass** is Explore (tap to hear) and the **question mark** is Find it (match the picture at the top).
+- In Numbers Explore, tap a number, then tap each object to count aloud.
+- After a few successes, Leo cheers and a big replay button appears.
+- The **book** on the home screen opens the sticker collection.
+
+If a tablet has no spoken voices (common on some Fire models), the game still talks using built-in audio, and every prompt also shows a big picture so Leelee can play with the sound off.
+
+## Parent home control
+
+A tiny house icon sits in the top-left corner during play. **Press and hold it for 1.5 seconds** (a green ring fills up) to return to the main home screen. A quick tap does nothing, so little fingers will not leave a game by accident.
+
+## What’s inside
+
+- Animals: cow, dog, cat, duck, pig, sheep, horse, lion, elephant, monkey, frog, chicken.
+- Letters A–Z, each with the letter name, a phonic sound, and a matching picture (Apple, Ball, Cat, … Zebra).
+- Numbers 1–10: count objects and find the number.
