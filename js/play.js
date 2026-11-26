@@ -44,13 +44,17 @@
     if (api.els.playLeo) api.els.playLeo.innerHTML = Art.mascot();
   }
 
-  function winRound() {
+  function winRound(opts) {
     const api = L();
     api.awardStar();
     api.playSfx("fanfare");
     api.burstConfetti();
     api.leoTalk();
-    return api.addWin();
+    return api.addWin(opts);
+  }
+
+  function T(id, fallback) {
+    return (window.Leelee && Leelee.line) ? Leelee.line(id, fallback) : (fallback || "");
   }
 
   // ---- World menu ----
@@ -83,6 +87,20 @@
       btn.style.background = "linear-gradient(180deg, #fffef8, " + colors[i] + ")";
       btn.setAttribute("aria-label", c.aria);
       btn.innerHTML = '<span class="mode-art-svg">' + c.art + "</span>";
+      const talkId = (world === "animals" ? {
+        explore: "game-explore-animals", find: "game-find-animals", feed: "game-feed", peek: "game-peek"
+      } : world === "letters" ? {
+        explore: "game-explore-letters", find: "game-find-letters", balloons: "game-balloons-letters", trace: "game-trace-letters"
+      } : {
+        explore: "game-explore-numbers", find: "game-find-numbers", balloons: "game-balloons-numbers", trace: "game-trace-numbers"
+      })[c.id];
+      if (talkId) {
+        btn.addEventListener("pointerenter", (e) => {
+          if (e.pointerType !== "mouse") return;
+          api.speakLine(talkId);
+          api.leoTalk();
+        });
+      }
       btn.addEventListener("click", () => { api.playSfx("pop"); c.run(); });
       grid.appendChild(btn);
     });
@@ -195,17 +213,17 @@
     layout.appendChild(row);
     st.appendChild(layout);
     const right = row.querySelector('.drag-item[data-id="' + need + '"]');
-    api.speak("lets-feed", "Let's feed the animals!");
-    api.leoTalk();
-    setTimeout(() => {
-      api.setHint({
-        id: "drag-food-" + animal.id,
-        text: "Drag the food to the " + animal.name + "!",
-        el: right,
-        toEl: target,
-        gesture: "drag",
-      });
-    }, 1500);
+    api.setHint({
+      introId: "intro-feed-" + animal.id,
+      introText: T("intro-feed-" + animal.id, "Let's feed the animals! The animals are hungry. Drag the food to the " + animal.name + "."),
+      shortId: "drag-food-" + animal.id,
+      shortText: T("drag-food-" + animal.id, "Drag the food to the " + animal.name + "."),
+      longId: "drag-food-long-" + animal.id,
+      longText: T("drag-food-long-" + animal.id),
+      el: right,
+      toEl: target,
+      gesture: "drag"
+    });
   }
 
   function onFoodDrop(el, target, animal) {
@@ -219,12 +237,18 @@
       api.playSfx("boing");
       target.classList.add("is-wiggle");
       setTimeout(() => target.classList.remove("is-wiggle"), 500);
+      const thats = "thats-food-" + el.dataset.id;
+      const want = "want-food-" + animal.id;
       api.setHint({
-        id: "try-this-one",
-        text: "Try this one!",
+        introId: [thats, want],
+        introText: (T(thats) + " " + T(want)).trim(),
+        shortId: "drag-food-" + animal.id,
+        shortText: T("drag-food-" + animal.id),
+        longId: "drag-food-long-" + animal.id,
+        longText: T("drag-food-long-" + animal.id),
         el: document.querySelector('.drag-item[data-id="' + target.dataset.accept + '"]'),
         toEl: target,
-        gesture: "drag",
+        gesture: "drag"
       });
       return "return";
     }
@@ -235,8 +259,10 @@
     el.remove();
     target.classList.add("is-yay");
     api.floatHeart(target);
-    const wins = winRound();
-    if (wins < api.SESSION_GOAL) setTimeout(nextHelpRound, 1400);
+    api.speakLine("yay-feed-" + animal.id, "Yummy! The " + animal.name.toLowerCase() + " loves it!");
+    const finishing = api.sessionWins + 1 >= api.SESSION_GOAL;
+    const wins = winRound({ celebrateAfter: finishing ? 4200 : 0 });
+    if (wins < api.SESSION_GOAL) setTimeout(nextHelpRound, 4500);
     return "keep";
   }
 
@@ -270,17 +296,17 @@
     layout.appendChild(item);
     st.appendChild(layout);
     const homeEl = row.querySelector('.drop-target[data-accept="' + need + '"]');
-    api.speak("put-in-home", "Put the animal in its home!");
-    api.leoTalk();
-    setTimeout(() => {
-      api.setHint({
-        id: "put-home-" + animal.id,
-        text: "Put the " + animal.name + " in its home!",
-        el: item,
-        toEl: homeEl,
-        gesture: "drag",
-      });
-    }, 1400);
+    api.setHint({
+      introId: "intro-home-" + animal.id,
+      introText: T("intro-home-" + animal.id, "Let's take the animals home! Drag the " + animal.name + " to its home."),
+      shortId: "put-home-" + animal.id,
+      shortText: T("put-home-" + animal.id, "Drag the " + animal.name + " to its home."),
+      longId: "put-home-long-" + animal.id,
+      longText: T("put-home-long-" + animal.id),
+      el: item,
+      toEl: homeEl,
+      gesture: "drag"
+    });
   }
 
   function onHomeDrop(el, animal, need) {
@@ -295,12 +321,18 @@
       api.playSfx("boing");
       t.classList.add("is-wiggle");
       setTimeout(() => t.classList.remove("is-wiggle"), 500);
+      const thats = "thats-home-" + t.dataset.accept;
+      const want = "want-home-" + animal.id;
       api.setHint({
-        id: "try-this-one",
-        text: "Try this one!",
+        introId: [thats, want],
+        introText: (T(thats) + " " + T(want)).trim(),
+        shortId: "put-home-" + animal.id,
+        shortText: T("put-home-" + animal.id),
+        longId: "put-home-long-" + animal.id,
+        longText: T("put-home-long-" + animal.id),
         el: el,
         toEl: document.querySelector('.drop-target[data-accept="' + need + '"]'),
-        gesture: "drag",
+        gesture: "drag"
       });
       return "return";
     }
@@ -312,8 +344,10 @@
     t.appendChild(document.createElement("span")).innerHTML = "";
     el.remove();
     api.floatHeart(t);
-    const wins = winRound();
-    if (wins < api.SESSION_GOAL) setTimeout(nextHelpRound, 1400);
+    api.speakLine("yay-home-" + animal.id, "Home sweet home! The " + animal.name.toLowerCase() + " is happy.");
+    const finishing = api.sessionWins + 1 >= api.SESSION_GOAL;
+    const wins = winRound({ celebrateAfter: finishing ? 4200 : 0 });
+    if (wins < api.SESSION_GOAL) setTimeout(nextHelpRound, 4500);
     return "keep";
   }
 
@@ -351,16 +385,16 @@
     }
     st.appendChild(row);
     const hintDoor = row.children[hideAt];
-    api.speak("lets-hide", "Let's play peekaboo!");
-    setTimeout(() => {
-      api.speak("where-hiding", "Where is the animal hiding?");
-      api.setHint({
-        id: "tap-animal-" + animal.id,
-        text: "Tap the " + animal.name + "!",
-        el: hintDoor,
-        gesture: "tap",
-      });
-    }, 1400);
+    api.setHint({
+      introId: "intro-peek-" + animal.id,
+      introText: T("intro-peek-" + animal.id, "Let's play peekaboo! The " + animal.name.toLowerCase() + " is hiding. Tap a bush to look!"),
+      shortId: "peek-short-" + animal.id,
+      shortText: T("peek-short-" + animal.id, "Tap a bush. Find the " + animal.name.toLowerCase() + "!"),
+      longId: "peek-long-" + animal.id,
+      longText: T("peek-long-" + animal.id),
+      el: hintDoor,
+      gesture: "tap"
+    });
   }
   function onPeek(door, animal, hideAt) {
     const api = L();
@@ -371,12 +405,15 @@
       door.classList.remove("is-wrong");
       void door.offsetWidth;
       door.classList.add("is-wrong");
-      api.speak("try-this-one", "Try this one!");
       api.setHint({
-        id: "tap-animal-" + animal.id,
-        text: "Tap the " + animal.name + "!",
+        introId: ["peek-empty", "peek-still-" + animal.id],
+        introText: (T("peek-empty") + " " + T("peek-still-" + animal.id)).trim(),
+        shortId: "peek-short-" + animal.id,
+        shortText: T("peek-short-" + animal.id),
+        longId: "peek-long-" + animal.id,
+        longText: T("peek-long-" + animal.id),
         el: door.parentNode.children[hideAt],
-        gesture: "tap",
+        gesture: "tap"
       });
       return;
     }
@@ -384,11 +421,12 @@
     door.classList.add("is-found");
     api.playSfx("sparkle");
     api.playAnimalSfx(animal.id);
-    api.speak("yay-found-you", "Yay! I found you!");
+    api.speakLine("yay-peek-" + animal.id, "Peekaboo! I found you! It's the " + animal.name.toLowerCase() + "!");
     api.awardSticker("animal-" + animal.id);
     api.floatHeart(door);
-    const wins = winRound();
-    if (wins < api.SESSION_GOAL) setTimeout(nextPeekRound, 1800);
+    const finishing = api.sessionWins + 1 >= api.SESSION_GOAL;
+    const wins = winRound({ celebrateAfter: finishing ? 4200 : 0 });
+    if (wins < api.SESSION_GOAL) setTimeout(nextPeekRound, 4500);
   }
 
   // ---- Balloons ----
@@ -402,19 +440,25 @@
     st.innerHTML = "";
     const sky = document.createElement("div");
     sky.className = "balloon-sky";
-    let target, label, popId, popText, isAll;
+    let target, label, popId, popLongId, popText, popLong, isAll, introKind;
     if (kind === "letters") {
       target = api.shuffle(api.LETTERS.slice())[0];
       label = target.letter;
       isAll = Math.random() < 0.35;
+      introKind = "intro-pop-letters";
       popId = isAll ? "pop-the-balloons" : "pop-letter-" + target.id;
-      popText = isAll ? "Pop the balloons!" : "Pop the " + target.letter + " balloons!";
+      popLongId = isAll ? "pop-all-long" : "pop-letter-long-" + target.id;
+      popText = T(popId, isAll ? "Pop all the balloons!" : "Pop the " + target.letter + " balloons!");
+      popLong = T(popLongId, popText);
     } else {
       target = api.shuffle(api.NUMBERS.slice())[0];
       label = String(target.n);
       isAll = Math.random() < 0.35;
+      introKind = "intro-pop-numbers";
       popId = isAll ? "pop-the-balloons" : "pop-number-" + target.n;
-      popText = isAll ? "Pop the balloons!" : "Pop the " + target.word + " balloons!";
+      popLongId = isAll ? "pop-all-long" : "pop-number-long-" + target.n;
+      popText = T(popId, isAll ? "Pop all the balloons!" : "Pop the " + target.word + " balloons!");
+      popLong = T(popLongId, popText);
     }
     const others = kind === "letters"
       ? api.shuffle(api.LETTERS.filter((x) => x.id !== target.id)).slice(0, 4)
@@ -449,39 +493,64 @@
           btn.style.animation = "none";
           void btn.offsetWidth;
           btn.style.animation = "";
-          api.speak("pop-this-one", "Pop this one!");
+          const thats = kind === "letters" ? "thats-letter-" + item.id : "thats-number-" + item.n;
+          const wantId = isAll ? "pop-the-balloons" : (kind === "letters" ? "want-letter-" + target.id : "want-number-" + target.n);
           const right = sky.querySelector('.balloon-item[data-want="1"]:not(.is-pop)');
-          api.setHint({ id: popId, text: popText, el: right, gesture: "tap" });
+          api.setHint({
+            introId: [thats, wantId],
+            introText: (T(thats) + " " + T(wantId, popText)).trim(),
+            shortId: popId,
+            shortText: popText,
+            longId: popLongId,
+            longText: popLong,
+            el: right,
+            gesture: "tap"
+          });
           return;
         }
         btn.classList.add("is-pop");
         api.playSfx("balloon");
-        if (kind === "letters") api.speak("letter-" + item.id, item.letter + "!");
-        else api.speak("number-" + item.n, item.word + "!");
+        if (kind === "letters") api.speakLine("letter-" + item.id, item.letter + " is for " + item.word + "!");
+        else api.speakLine("number-" + item.n, item.word + "!");
         left -= 1;
         if (left <= 0) {
           api.clearHint();
           if (kind === "letters") api.awardSticker("letter-" + target.id);
           else api.awardSticker("number-" + target.id);
-          const wins = winRound();
-          if (wins < api.SESSION_GOAL) setTimeout(() => nextBalloonRound(kind), 1500);
+          const yayId = isAll ? "yay-pop-all" : (kind === "letters" ? "yay-pop-letter-" + target.id : "yay-pop-number-" + target.n);
+          api.speakLine(yayId, "Yay! You popped all the balloons!");
+          const finishing = api.sessionWins + 1 >= api.SESSION_GOAL;
+          const wins = winRound({ celebrateAfter: finishing ? 4200 : 0 });
+          if (wins < api.SESSION_GOAL) setTimeout(() => nextBalloonRound(kind), 4500);
         } else {
           const right = sky.querySelector('.balloon-item[data-want="1"]:not(.is-pop)');
-          api.setHint({ id: popId, text: popText, el: right, gesture: "tap" });
+          api.setHint({
+            speakNow: false,
+            shortId: popId,
+            shortText: popText,
+            longId: popLongId,
+            longText: popLong,
+            el: right,
+            gesture: "tap"
+          });
         }
       });
       sky.appendChild(btn);
     });
     st.appendChild(sky);
-    api.speak("lets-pop", "Let's pop balloons!");
-    setTimeout(() => {
-      api.setHint({
-        id: popId,
-        text: popText,
-        el: sky.querySelector('.balloon-item[data-want="1"]'),
-        gesture: "tap",
-      });
-    }, 1200);
+    const firstRound = api.sessionWins === 0;
+    const introIds = firstRound ? [introKind, popId] : [popId];
+    const introText = firstRound ? (T(introKind) + " " + popText).trim() : popText;
+    api.setHint({
+      introId: introIds,
+      introText: introText,
+      shortId: popId,
+      shortText: popText,
+      longId: popLongId,
+      longText: popLong,
+      el: sky.querySelector('.balloon-item[data-want="1"]'),
+      gesture: "tap"
+    });
   }
 
   // ---- Tracing ----
@@ -524,21 +593,27 @@
   }
   function nextTraceRound(kind) {
     const api = L();
-    let key, item, pts, speakId, speakText;
+    let key, item, pts, speakId, speakText, introId, longId, yayId;
     if (kind === "letters") {
       const keys = Object.keys(TRACE_LETTERS);
       key = keys[Math.floor(Math.random() * keys.length)];
       pts = TRACE_LETTERS[key];
       item = api.LETTERS.filter((l) => l.letter === key)[0] || { id: key.toLowerCase(), letter: key };
       speakId = "trace-letter-" + item.id;
-      speakText = "Trace the letter " + key + "!";
+      speakText = T(speakId, "Start at the green dot. Trace the letter " + key + ".");
+      introId = "intro-trace-letter-" + item.id;
+      longId = "trace-letter-long-" + item.id;
+      yayId = "yay-trace-letter-" + item.id;
     } else {
       const keys = Object.keys(TRACE_NUMBERS);
       key = keys[Math.floor(Math.random() * keys.length)];
       pts = TRACE_NUMBERS[key];
       item = api.NUMBERS.filter((n) => String(n.n) === key)[0] || { id: key, n: Number(key), word: key };
       speakId = "trace-number-" + item.id;
-      speakText = "Trace the number " + key + "!";
+      speakText = T(speakId, "Start at the green dot. Trace the number " + key + ".");
+      introId = "intro-trace-number-" + item.id;
+      longId = "trace-number-long-" + item.id;
+      yayId = "yay-trace-number-" + item.id;
     }
     const st = stage();
     st.innerHTML = "";
@@ -575,14 +650,21 @@
       api.playSfx("sparkle");
       if (kind === "letters") api.awardSticker("letter-" + item.id);
       else api.awardSticker("number-" + item.id);
-      api.speak("great-job", "Great job!");
-      const wins = winRound();
-      if (wins < api.SESSION_GOAL) setTimeout(() => nextTraceRound(kind), 1600);
+      api.speakLine(yayId, T(yayId, "Beautiful! You did it!"));
+      const finishing = api.sessionWins + 1 >= api.SESSION_GOAL;
+      const wins = winRound({ celebrateAfter: finishing ? 4200 : 0 });
+      if (wins < api.SESSION_GOAL) setTimeout(() => nextTraceRound(kind), 4500);
     });
-    api.speak("lets-trace", "Let's trace!");
-    setTimeout(() => {
-      api.setHint({ id: speakId, text: speakText, el: board, gesture: "drag" });
-    }, 1200);
+    api.setHint({
+      introId: introId,
+      introText: T(introId, "Let's trace! Use one finger to follow the dotted line. Start at the big green dot."),
+      shortId: speakId,
+      shortText: speakText,
+      longId: longId,
+      longText: T(longId, speakText),
+      el: board,
+      gesture: "drag"
+    });
   }
 
   function setupTrace(board, canvas, pts, onDone) {

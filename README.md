@@ -25,7 +25,7 @@ https://alshaket.github.io/leelee-animals/
 
 ## How to play
 
-- The big green button starts the game and turns sound on (needed on iPad and Fire).
+- The big green button starts the game and turns sound on (needed on iPad and Fire). Leo talks through every game: he names it, explains the exact gesture (tap, drag, or trace), and cheers when she gets it. On the home screen, he describes each world when it is tapped (and, with a mouse, when it is hovered).
 - Home has three worlds: **Animals**, **Letters (ABC)**, and **Numbers (123)**.
 - In each world, pick a picture game:
   - **Magnifying glass** — Explore (tap to hear). Tap an animal again and again to see it wiggle and spin.
@@ -36,7 +36,7 @@ https://alshaket.github.io/leelee-animals/
   - **Letter / number** — Trace the dotted line with a finger.
 - The **book** on the home screen opens the sticker collection. Drag stickers onto the picture.
 - After a few successes, Leo cheers and a big replay button appears.
-- If she pauses, Leo says the instruction again and a little hand shows what to do.
+- If she pauses, Leo helps in steps: after about 6 seconds he repeats a short hint and a little hand points; after about 12 seconds he gives a longer, encouraging walkthrough. A wrong tap gets a gentle hint that describes what to look for.
 
 If a tablet has no spoken voices (common on some Fire models), the game still talks using built-in audio, and every prompt also shows a big picture so Leelee can play with the sound off.
 

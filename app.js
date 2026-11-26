@@ -124,7 +124,9 @@
   let countAdvanceTimer = 0;
   let sessionWins = 0;
   let streak = 0;
-  let hintTimer = 0;
+  let hintTimer6 = 0;
+  let hintTimer12 = 0;
+  let hintRepeat = 0;
   let hintHideTimer = 0;
   let hintSpec = null;
   let musicEl = null;
@@ -208,50 +210,110 @@
     }
     return audioCache[id];
   }
+  let speakGen = 0;
+
   function stopSpeech() {
+    speakGen += 1;
     if ("speechSynthesis" in window) {
       try { speechSynthesis.cancel(); } catch (_) {}
     }
     if (currentAudio) {
-      try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (_) {}
+      try {
+        currentAudio.onended = null;
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+      } catch (_) {}
       currentAudio = null;
     }
   }
-  function speakSynth(text, opts) {
+  function estimateMs(text) {
+    const words = String(text || "").trim().split(/\s+/).filter(Boolean).length;
+    return Math.max(2500, words * 520 + 800);
+  }
+  function speakSynth(text, opts, onDone) {
     if (!("speechSynthesis" in window) || !text) return false;
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "en-US";
-      u.rate = (opts && opts.rate) || 0.84;
-      u.pitch = (opts && opts.pitch) || 1.18;
+      u.rate = (opts && opts.rate) || 0.8;
+      u.pitch = (opts && opts.pitch) || 1.16;
       u.volume = 1;
       if (!preferredVoice) refreshVoice();
       if (preferredVoice) u.voice = preferredVoice;
+      if (onDone) {
+        u.onend = onDone;
+        u.onerror = onDone;
+      }
       speechSynthesis.speak(u);
       return true;
     } catch (_) { return false; }
   }
-  function playRecorded(id, text, opts) {
-    const el = getAudioEl(id);
-    if (!el) return false;
-    try {
-      el.currentTime = 0;
-      currentAudio = el;
-      const p = el.play();
-      if (p && p.catch) {
-        p.catch(() => { speakSynth(text, opts); });
+  function playRecordedQueue(ids, text, opts, onDone) {
+    const list = (Array.isArray(ids) ? ids : [ids]).filter(Boolean);
+    if (!list.length) return false;
+    let i = 0;
+    function next() {
+      if (i >= list.length) {
+        if (onDone) onDone();
+        return;
       }
-      return true;
-    } catch (_) { return false; }
+      const id = list[i++];
+      const el = getAudioEl(id);
+      if (!el) { next(); return; }
+      try {
+        el.onended = null;
+        el.currentTime = 0;
+        currentAudio = el;
+        const finished = () => {
+          if (currentAudio === el) currentAudio = null;
+          el.onended = null;
+          next();
+        };
+        el.onended = finished;
+        const p = el.play();
+        if (p && p.catch) {
+          p.catch(() => {
+            el.onended = null;
+            if (i === 1 && preferredVoice && text && speakSynth(text, opts, onDone)) return;
+            next();
+          });
+        }
+      } catch (_) { next(); }
+    }
+    next();
+    return true;
   }
   function speak(id, text, opts) {
     stopSpeech();
+    const myGen = speakGen;
+    let finished = false;
+    const userDone = opts && opts.onend;
+    function onDone() {
+      if (finished || myGen !== speakGen) return;
+      finished = true;
+      clearTimeout(watch);
+      if (userDone) userDone();
+    }
+    const watch = setTimeout(onDone, estimateMs(text) + 600);
     const apple = isApple();
     if (apple && preferredVoice && text) {
-      if (speakSynth(text, opts)) return;
+      if (speakSynth(text, opts, onDone)) return;
     }
-    if (id && playRecorded(id, text, opts)) return;
-    if (preferredVoice && text) speakSynth(text, opts);
+    if (id && playRecordedQueue(id, text, opts, onDone)) return;
+    if (preferredVoice && text && speakSynth(text, opts, onDone)) return;
+    onDone();
+  }
+  function line(id, fallback) {
+    const dict = window.LeeleeLines || {};
+    return (id && dict[id]) || fallback || "";
+  }
+  function speakLine(id, fallback, opts) {
+    speak(id, line(id, fallback), opts);
+  }
+  function speakJoin(ids, opts) {
+    const list = (ids || []).filter(Boolean);
+    const text = list.map((k) => line(k)).filter(Boolean).join(" ");
+    speak(list, text, opts);
   }
 
   function unlockAudio() {
@@ -391,26 +453,65 @@
     clearTimeout(hintHideTimer);
     hintHideTimer = setTimeout(hideHand, 2800);
   }
+  function clearHintTimers() {
+    clearTimeout(hintTimer6);
+    clearTimeout(hintTimer12);
+    clearInterval(hintRepeat);
+    hintTimer6 = 0;
+    hintTimer12 = 0;
+    hintRepeat = 0;
+  }
   function clearHint() {
-    clearInterval(hintTimer);
-    hintTimer = 0;
+    clearHintTimers();
     hintSpec = null;
     hideHand();
+  }
+  function armIdle(spec) {
+    clearHintTimers();
+    if (!spec) return;
+    hintTimer6 = setTimeout(() => {
+      if (hintSpec !== spec) return;
+      leoTalk();
+      showHand(spec);
+      const id = spec.shortId || spec.id;
+      const text = spec.shortText || spec.text || line(id);
+      if (id || text) speak(id, text);
+    }, 6000);
+    hintTimer12 = setTimeout(() => {
+      if (hintSpec !== spec) return;
+      leoTalk();
+      showHand(spec);
+      const id = spec.longId || spec.shortId || spec.id;
+      const text = spec.longText || spec.shortText || spec.text || line(id);
+      if (id || text) speak(id, text);
+      hintRepeat = setInterval(() => {
+        if (hintSpec !== spec) return;
+        leoTalk();
+        showHand(spec);
+        if (id || text) speak(id, text);
+      }, 12000);
+    }, 12000);
   }
   function setHint(spec) {
     clearHint();
     hintSpec = spec || null;
     if (!hintSpec) return;
-    leoTalk();
-    if (hintSpec.id || hintSpec.text) speak(hintSpec.id, hintSpec.text);
-    // brief delay so layout has settled
-    setTimeout(() => { if (hintSpec === spec) showHand(spec); }, 350);
-    hintTimer = setInterval(() => {
-      if (!hintSpec) return;
+    const skipIntro = hintSpec.speakNow === false;
+    const introId = skipIntro ? null : (hintSpec.introId || hintSpec.id);
+    const introText = skipIntro ? "" : (hintSpec.introText || hintSpec.text || line(introId));
+    let armed = false;
+    function tryArm() {
+      if (hintSpec !== spec || armed) return;
+      armed = true;
+      armIdle(spec);
+    }
+    if (introId || introText) {
       leoTalk();
-      speak(hintSpec.id, hintSpec.text);
-      showHand(hintSpec);
-    }, 6000);
+      speak(introId, introText, { onend: tryArm });
+      setTimeout(tryArm, estimateMs(introText) + 800);
+    } else {
+      armIdle(spec);
+    }
   }
 
   function floatHeart(fromEl) {
@@ -430,6 +531,8 @@
     if (!els.grownups) return;
     updateMusicBtn();
     els.grownups.hidden = false;
+    speakLine("intro-grownups", "This screen is for grown-ups. You can turn the music on or off, go home, or keep playing.");
+    leoTalk();
   }
   function closeGrownups() {
     if (els.grownups) els.grownups.hidden = true;
@@ -467,11 +570,20 @@
   }
 
   function goHome() {
-    stopSpeech();
     sessionWins = 0;
     streak = 0;
     if (els.playStage) els.playStage.innerHTML = "";
     showScreen("home");
+    setHint({
+      introId: "intro-home",
+      introText: line("intro-home", "Welcome back! Tap a world to play."),
+      shortId: "home-short",
+      shortText: line("home-short", "Tap a picture to pick a world!"),
+      longId: "home-long",
+      longText: line("home-long"),
+      el: els.btnWorldAnimals,
+      gesture: "tap"
+    });
   }
 
   function hideSpotlight() {
@@ -525,7 +637,7 @@
     burstConfetti();
     playYay();
     playSfx("fanfare");
-    speak("great-job", "Great job!", { pitch: 1.25, rate: 0.9 });
+    speakLine("great-job", "Great job, Leelee! You finished the game! Tap the big button to play again.", { pitch: 1.22, rate: 0.8 });
     leoTalk();
   }
 
@@ -556,7 +668,17 @@
       LeeleePlay.buildWorldGrid(world);
     }
     const first = els.worldGrid && els.worldGrid.querySelector(".mode-card");
-    setHint({ id: "pick-game", text: "Pick a game!", el: first, gesture: "tap" });
+    const introId = "intro-world-" + world;
+    setHint({
+      introId: introId,
+      introText: line(introId, "Pick a game! Tap a picture to play."),
+      shortId: "pick-game-short",
+      shortText: line("pick-game-short", "Tap a picture to pick a game!"),
+      longId: "pick-game-long",
+      longText: line("pick-game-long"),
+      el: first,
+      gesture: "tap"
+    });
   }
 
   function startExplore() {
@@ -579,9 +701,30 @@
       buildNumberExplore();
     }
     showScreen("explore");
-    if (currentWorld === "letters") setHint({ id: "tap-a-letter", text: "Tap a letter!", el: els.grid.querySelector(".animal-btn"), gesture: "tap" });
-    else if (currentWorld === "numbers") setHint({ id: "tap-a-number", text: "Tap a number!", el: els.grid.querySelector(".animal-btn"), gesture: "tap" });
-    else setHint({ id: "tap-an-animal", text: "Tap an animal!", el: els.grid.querySelector(".animal-btn"), gesture: "tap" });
+    setExploreHint(true);
+  }
+
+  function setExploreHint(withIntro) {
+    const first = els.grid.querySelector(".animal-btn");
+    let introId, shortId, longId;
+    if (currentWorld === "letters") {
+      introId = "intro-explore-letters"; shortId = "explore-letters-short"; longId = "explore-letters-long";
+    } else if (currentWorld === "numbers") {
+      introId = "intro-explore-numbers"; shortId = "explore-numbers-short"; longId = "explore-numbers-long";
+    } else {
+      introId = "intro-explore-animals"; shortId = "explore-animals-short"; longId = "explore-animals-long";
+    }
+    setHint({
+      speakNow: !withIntro ? false : undefined,
+      introId: withIntro ? introId : undefined,
+      introText: withIntro ? line(introId) : undefined,
+      shortId: shortId,
+      shortText: line(shortId),
+      longId: longId,
+      longText: line(longId),
+      el: first,
+      gesture: "tap"
+    });
   }
 
   function startFind() {
@@ -623,12 +766,21 @@
     }
     setTimeout(() => btn.classList.remove("is-bounce", "is-wiggle", "is-spin"), 800);
     showSpotlight({ html: artHtml(animal.art) });
-    speak("animal-" + animal.id, animal.name + "! " + animal.sound + "!");
+    speakLine("animal-" + animal.id, "This is a " + animal.name.toLowerCase() + ". The " + animal.name.toLowerCase() + " says " + animal.sound.toLowerCase() + "!");
     if (awardSticker("animal-" + animal.id)) {
       btn.classList.add("has-star");
       awardStar();
     }
-    setHint({ id: "tap-an-animal", text: "Tap an animal!", el: btn, gesture: "tap" });
+    const next = els.grid.querySelector('.animal-btn[data-id]:not([data-id="' + animal.id + '"])') || btn;
+    setHint({
+      speakNow: false,
+      shortId: "explore-animals-short",
+      shortText: line("explore-animals-short", "Tap an animal!"),
+      longId: "explore-animals-long",
+      longText: line("explore-animals-long"),
+      el: next,
+      gesture: "tap"
+    });
   }
 
   // ---- Letters ----
@@ -655,12 +807,23 @@
     btn.classList.add("is-bounce");
     setTimeout(() => btn.classList.remove("is-bounce"), 750);
     showSpotlight({ letter: item.letter, html: artHtml(item.art) });
-    const text = item.letter + "! " + item.letter + " says " + phonicsWord(item) + "! " + item.word + "!";
-    speak("letter-" + item.id, text);
+    const ph = phonicsWord(item);
+    const text = item.letter + " is for " + item.word + ". " + item.letter + " says " + ph + ", " + ph + ", " + item.word + "!";
+    speakLine("letter-" + item.id, text);
     if (awardSticker("letter-" + item.id)) {
       btn.classList.add("has-star");
       awardStar();
     }
+    const next = els.grid.querySelector('.animal-btn[data-id]:not([data-id="' + item.id + '"])') || btn;
+    setHint({
+      speakNow: false,
+      shortId: "explore-letters-short",
+      shortText: line("explore-letters-short", "Tap a letter!"),
+      longId: "explore-letters-long",
+      longText: line("explore-letters-long"),
+      el: next,
+      gesture: "tap"
+    });
   }
   function phonicsWord(item) {
     const map = {
@@ -710,21 +873,38 @@
         btn.classList.add("is-counted");
         state.tapped += 1;
         playSfx("pop");
-        speak("count-" + state.tapped, NUM_WORDS[state.tapped - 1] + "!");
+        speakLine("count-" + state.tapped, NUM_WORDS[state.tapped - 1] + "!");
         if (state.tapped >= item.n) {
           state.done = true;
           clearHint();
           onCountComplete(item);
         } else {
           const next = els.countObjects.querySelector(".count-obj:not(.is-counted)");
-          setHint({ id: "lets-count", text: "Count with me!", el: next, gesture: "tap" });
+          setHint({
+            speakNow: false,
+            shortId: "count-next",
+            shortText: line("count-next", "Tap the next one!"),
+            longId: "count-long-" + item.n,
+            longText: line("count-long-" + item.n, "Count with me! Tap the next picture."),
+            el: next,
+            gesture: "tap"
+          });
         }
       });
       els.countObjects.appendChild(btn);
     }
     showScreen("count");
     const firstObj = els.countObjects.querySelector(".count-obj");
-    setHint({ id: "lets-count", text: "Count with me!", el: firstObj, gesture: "tap" });
+    setHint({
+      introId: "intro-count-" + item.n,
+      introText: line("intro-count-" + item.n, item.word + "! Let's count. Tap each picture, one at a time."),
+      shortId: "count-next",
+      shortText: line("count-next", "Tap the next one!"),
+      longId: "count-long-" + item.n,
+      longText: line("count-long-" + item.n),
+      el: firstObj,
+      gesture: "tap"
+    });
   }
 
   function onCountComplete(item) {
@@ -732,9 +912,7 @@
     const first = awardSticker("number-" + item.id);
     playYay();
     burstConfetti();
-    setTimeout(() => {
-      speak("yay-number-" + item.n, "Yay! That's " + item.word + "!", { pitch: 1.25, rate: 0.88 });
-    }, 200);
+    speakLine("yay-count-" + item.n, "Yay! You counted " + item.word.toLowerCase() + "!", { pitch: 1.2, rate: 0.8 });
     sessionWins += 1;
     clearTimeout(countAdvanceTimer);
     countAdvanceTimer = setTimeout(() => {
@@ -798,39 +976,74 @@
     promptFind(target, true);
   }
 
-  function promptFind(target, isNew) {
-    let id, text, tapId, tapText;
+  function findHintIds(item) {
     if (findKind === "letters") {
-      id = "where-letter-" + target.id;
-      text = "Where is the " + target.letter + "?";
-      tapId = "tap-letter-" + target.id;
-      tapText = "Tap the " + target.letter + "!";
-    } else if (findKind === "numbers") {
-      id = "where-number-" + target.n;
-      text = "Where is " + target.word + "?";
-      tapId = "tap-number-" + target.n;
-      tapText = "Tap the " + target.word + "!";
-    } else {
-      id = "where-animal-" + target.id;
-      text = "Where is the " + target.name + "?";
-      tapId = "tap-animal-" + target.id;
-      tapText = "Tap the " + target.name + "!";
+      return {
+        introKind: "intro-find-letters",
+        whereId: "where-letter-" + item.id,
+        shortId: "find-short-letter-" + item.id,
+        longId: "find-long-letter-" + item.id,
+        thatsId: "thats-letter-" + item.id,
+        wantId: "want-letter-" + item.id,
+        yayId: "yay-letter-" + item.id,
+        nextId: "find-next-letter-" + item.id
+      };
     }
-    const right = els.choices.querySelector('.animal-btn[data-id="' + target.id + '"]');
-    if (isNew) speak(id, text);
-    else speak(tapId, tapText);
-    setHint({ id: tapId, text: tapText, el: right, gesture: "tap" });
-    leoTalk();
+    if (findKind === "numbers") {
+      return {
+        introKind: "intro-find-numbers",
+        whereId: "where-number-" + item.n,
+        shortId: "find-short-number-" + item.n,
+        longId: "find-long-number-" + item.n,
+        thatsId: "thats-number-" + item.n,
+        wantId: "want-number-" + item.n,
+        yayId: "yay-number-" + item.n,
+        nextId: "find-next-number-" + item.n
+      };
+    }
+    return {
+      introKind: "intro-find-animals",
+      whereId: "where-animal-" + item.id,
+      shortId: "find-short-" + item.id,
+      longId: "find-long-" + item.id,
+      thatsId: "thats-animal-" + item.id,
+      wantId: "want-food-" + item.id, // unused for find; thats + long
+      yayId: "yay-animal-" + item.id,
+      nextId: "find-next-" + item.id
+    };
   }
 
-  function praiseFind(item) {
-    if (findKind === "letters") {
-      speak("yay-letter-" + item.id, "Yay! That's the " + item.letter + "! " + item.word + "!", { pitch: 1.25, rate: 0.88 });
-    } else if (findKind === "numbers") {
-      speak("yay-number-" + item.n, "Yay! That's " + item.word + "!", { pitch: 1.25, rate: 0.88 });
-    } else {
-      speak("yay-animal-" + item.id, "Yay! That's the " + item.name + "! " + item.sound + "!", { pitch: 1.25, rate: 0.88 });
+  function promptFind(target, isNew, wrongItem) {
+    const ids = findHintIds(target);
+    const right = els.choices.querySelector('.animal-btn[data-id="' + target.id + '"]');
+    const shortT = line(ids.shortId, "Tap this one!");
+    const longT = line(ids.longId, line(ids.whereId, "Can you find it?"));
+    let introId = ids.whereId;
+    let introText = line(ids.whereId, longT);
+    if (wrongItem) {
+      const w = findHintIds(wrongItem);
+      introId = [w.thatsId, ids.longId];
+      introText = (line(w.thatsId) + " " + longT).trim();
+    } else if (isNew && findRound === 0) {
+      introId = [ids.introKind, ids.longId];
+      introText = (line(ids.introKind) + " " + longT).trim();
     }
+    setHint({
+      introId: introId,
+      introText: introText,
+      shortId: ids.shortId,
+      shortText: shortT,
+      longId: ids.longId,
+      longText: longT,
+      el: right,
+      gesture: "tap"
+    });
+  }
+
+  function praiseFind(item, more) {
+    const ids = findHintIds(item);
+    const id = more ? ids.nextId : ids.yayId;
+    speakLine(id, line(ids.yayId, "Yay! You found it!"), { pitch: 1.2, rate: 0.8 });
   }
 
   function onFindTap(item, btn) {
@@ -842,7 +1055,8 @@
       burstConfetti();
       document.body.classList.add("is-celebrate");
       clearHint();
-      praiseFind(item);
+      const more = sessionWins + 1 < SESSION_GOAL;
+      praiseFind(item, more);
       awardStar();
       awardSticker(stickerId(findKind, item));
       playSfx("sparkle");
@@ -852,13 +1066,13 @@
       findAdvanceTimer = setTimeout(() => {
         if (sessionWins >= SESSION_GOAL) showCelebrate();
         else startFindRound();
-      }, 2800);
+      }, more ? 4200 : 3600);
     } else {
       btn.classList.remove("is-wrong");
       void btn.offsetWidth;
       btn.classList.add("is-wrong");
       setTimeout(() => btn.classList.remove("is-wrong"), 560);
-      promptFind(findTarget);
+      promptFind(findTarget, false, item);
     }
   }
 
@@ -897,8 +1111,34 @@
       enableDrag(item, (cx, cy, ev) => dropTraySticker(s, ev));
       els.stickerTray.appendChild(item);
     });
+  }
+  function startStickerHints(withIntro) {
     const first = els.stickerTray.querySelector(".tray-item");
-    setHint({ id: "drag-a-sticker", text: "Drag a sticker onto the picture!", el: first, toEl: els.stickerScene, gesture: first ? "drag" : "tap" });
+    if (!first) {
+      setHint({
+        introId: "stickers-empty",
+        introText: line("stickers-empty"),
+        shortId: "stickers-empty",
+        shortText: line("stickers-empty"),
+        longId: "stickers-empty",
+        longText: line("stickers-empty"),
+        el: els.btnStickers,
+        gesture: "tap"
+      });
+      return;
+    }
+    setHint({
+      speakNow: withIntro === false ? false : undefined,
+      introId: "intro-stickers",
+      introText: line("intro-stickers"),
+      shortId: "stickers-short",
+      shortText: line("stickers-short", "Drag a sticker onto the picture."),
+      longId: "stickers-long",
+      longText: line("stickers-long"),
+      el: first,
+      toEl: els.stickerScene,
+      gesture: "drag"
+    });
   }
   function placeSceneSticker(item, x, y) {
     const el = document.createElement("div");
@@ -920,6 +1160,8 @@
     playSfx("plop");
     playSfx("sparkle");
     persistScene();
+    speakLine("yay-sticker", "Nice! Your sticker is on the picture. You can add more!");
+    startStickerHints(false);
   }
   function persistScene() {
     const sr = els.stickerScene.getBoundingClientRect();
@@ -1034,31 +1276,49 @@
   })();
 
   // ---- Navigation ----
+  function describeOnHover(el, id) {
+    el.addEventListener("pointerenter", (e) => {
+      if (e.pointerType !== "mouse") return;
+      speakLine(id);
+      leoTalk();
+    });
+  }
+  describeOnHover(els.btnWorldAnimals, "world-animals");
+  describeOnHover(els.btnWorldLetters, "world-letters");
+  describeOnHover(els.btnWorldNumbers, "world-numbers");
+  describeOnHover(els.btnStickers, "world-stickers");
+
   els.btnStart.addEventListener("click", () => {
     unlockAudio();
     startMusic();
     playSfx("fanfare");
-    speak("hi", "Hi Leelee! Let's play!", { pitch: 1.22, rate: 0.9 });
     playYay();
-    leoTalk();
     showScreen("home");
-    setHint({ id: "pick-game", text: "Pick a game!", el: els.btnWorldAnimals, gesture: "tap" });
+    setHint({
+      introId: "hi",
+      introText: line("hi", "Hi Leelee! I'm Leo. This is your play world. Tap a picture to start a game!"),
+      shortId: "home-short",
+      shortText: line("home-short", "Tap a picture to pick a world!"),
+      longId: "home-long",
+      longText: line("home-long"),
+      el: els.btnWorldAnimals,
+      gesture: "tap"
+    });
   });
   els.btnWorldAnimals.addEventListener("click", () => { playSfx("pop"); openWorld("animals"); });
   els.btnWorldLetters.addEventListener("click", () => { playSfx("pop"); openWorld("letters"); });
   els.btnWorldNumbers.addEventListener("click", () => { playSfx("pop"); openWorld("numbers"); });
-  els.btnPrev.addEventListener("click", () => { playSfx("pop"); letterPage -= 1; buildLetterExplore(); setHint({ id: "tap-a-letter", text: "Tap a letter!", el: els.grid.querySelector(".animal-btn"), gesture: "tap" }); });
-  els.btnNext.addEventListener("click", () => { playSfx("pop"); letterPage += 1; buildLetterExplore(); setHint({ id: "tap-a-letter", text: "Tap a letter!", el: els.grid.querySelector(".animal-btn"), gesture: "tap" }); });
+  els.btnPrev.addEventListener("click", () => { playSfx("pop"); letterPage -= 1; buildLetterExplore(); setExploreHint(false); });
+  els.btnNext.addEventListener("click", () => { playSfx("pop"); letterPage += 1; buildLetterExplore(); setExploreHint(false); });
   els.btnStickers.addEventListener("click", () => {
     playSfx("pop");
     buildStickers();
     showScreen("stickers");
-    const first = els.stickerTray.querySelector(".tray-item");
-    setHint({ id: "drag-a-sticker", text: "Drag a sticker onto the picture!", el: first, toEl: els.stickerScene, gesture: first ? "drag" : "tap" });
+    startStickerHints();
   });
   if (els.btnMusic) els.btnMusic.addEventListener("click", () => {
     setMusic(!musicOn);
-    speak(musicOn ? "music-is-on" : "music-is-off", musicOn ? "Music is on." : "Music is off.");
+    speakLine(musicOn ? "music-is-on" : "music-is-off", musicOn ? "Okay! The music is on." : "Okay! The music is off.");
   });
   if (els.btnGrownupsHome) els.btnGrownupsHome.addEventListener("click", () => { closeGrownups(); goHome(); });
   if (els.btnGrownupsClose) els.btnGrownupsClose.addEventListener("click", () => { closeGrownups(); });
@@ -1074,7 +1334,7 @@
       els.explore.classList.remove("has-pager");
       buildNumberExplore();
       showScreen("explore");
-      setHint({ id: "tap-a-number", text: "Tap a number!", el: els.grid.querySelector(".animal-btn"), gesture: "tap" });
+      setExploreHint(true);
     } else if (window.LeeleePlay && LeeleePlay.replay && (lastActivity === "help" || lastActivity === "peek" || lastActivity === "balloons" || lastActivity === "trace")) {
       LeeleePlay.replay();
     } else if (lastActivity === "explore") {
@@ -1146,11 +1406,16 @@
     set sessionWins(v) { sessionWins = v; },
     get lastActivity() { return lastActivity; },
     set lastActivity(v) { lastActivity = v; },
-    addWin: function () {
+    addWin: function (opts) {
       sessionWins += 1;
-      if (sessionWins >= SESSION_GOAL) showCelebrate();
+      if (sessionWins >= SESSION_GOAL) {
+        const wait = (opts && opts.celebrateAfter) || 0;
+        if (wait) setTimeout(showCelebrate, wait);
+        else showCelebrate();
+      }
       return sessionWins;
-    }
+    },
+    line: line, speakLine: speakLine, speakJoin: speakJoin, estimateMs: estimateMs
   };
 
   showScreen("start");
