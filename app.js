@@ -79,8 +79,6 @@
     celebrateMascot: document.getElementById("celebrate-mascot"),
     celebrateStars: document.getElementById("celebrate-stars"),
     btnStart: document.getElementById("btn-start"),
-    btnExplore: document.getElementById("btn-explore"),
-    btnFind: document.getElementById("btn-find"),
     btnHome: document.getElementById("btn-home"),
     btnPrev: document.getElementById("btn-prev"),
     btnNext: document.getElementById("btn-next"),
@@ -94,9 +92,17 @@
     homeMascot: document.getElementById("home-mascot"),
     countNumeral: document.getElementById("count-numeral"),
     countObjects: document.getElementById("count-objects"),
-    stickerGrid: document.getElementById("sticker-grid"),
-    btnStickerPrev: document.getElementById("btn-sticker-prev"),
-    btnStickerNext: document.getElementById("btn-sticker-next"),
+    stickerScene: document.getElementById("sticker-scene"),
+    stickerTray: document.getElementById("sticker-tray"),
+    worldGrid: document.getElementById("world-grid"),
+    play: document.getElementById("screen-play"),
+    playStage: document.getElementById("play-stage"),
+    playLeo: document.getElementById("play-leo"),
+    grownups: document.getElementById("grownups"),
+    hintHand: document.getElementById("hint-hand"),
+    btnMusic: document.getElementById("btn-music"),
+    btnGrownupsHome: document.getElementById("btn-grownups-home"),
+    btnGrownupsClose: document.getElementById("btn-grownups-close"),
   };
 
   let audioCtx = null;
@@ -117,9 +123,18 @@
   let findAdvanceTimer = 0;
   let countAdvanceTimer = 0;
   let sessionWins = 0;
+  let streak = 0;
+  let hintTimer = 0;
+  let hintHideTimer = 0;
+  let hintSpec = null;
+  let musicEl = null;
+  let musicOn = true;
+  const tapCounts = {};
   const LETTERS_PER_PAGE = 6;
-  const STICKERS_PER_PAGE = 9;
   const SESSION_GOAL = 3;
+  try {
+    musicOn = localStorage.getItem("leelee-music") !== "off";
+  } catch (_) {}
 
   let progress = loadProgress();
   const audioCache = {};
@@ -145,15 +160,18 @@
   }
   function awardStar() {
     progress.stars += 1;
+    streak += 1;
     saveProgress();
-    renderStarTray();
+    renderStarTray(true);
   }
-  function renderStarTray() {
-    const n = Math.min(progress.stars, 8);
+  function renderStarTray(animateLast) {
+    const n = Math.min(Math.max(progress.stars, streak), 8);
+    const show = Math.min(progress.stars, 8);
     els.starTray.innerHTML = "";
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < show; i++) {
       const wrap = document.createElement("span");
       wrap.innerHTML = Art.star();
+      if (animateLast && i === show - 1) wrap.className = "is-new";
       els.starTray.appendChild(wrap);
     }
   }
@@ -255,6 +273,7 @@
       refreshVoice();
       try { speechSynthesis.getVoices(); } catch (_) {}
     }
+    startMusic();
   }
 
   function tone(freqStart, freqEnd, dur, type, gainVal, when) {
@@ -283,10 +302,144 @@
     tone(783.99, 783.99, 0.22, "triangle", 0.12, 0.2);
   }
 
+  function playSfx(name) {
+    const id = name.indexOf("sfx-") === 0 ? name : "sfx-" + name;
+    try {
+      const src = getAudioEl(id);
+      if (!src) throw new Error("no sfx");
+      const a = src.cloneNode();
+      a.volume = 0.7;
+      const p = a.play();
+      if (p && p.catch) p.catch(() => {});
+      return;
+    } catch (_) {}
+    // Web Audio fallback
+    if (name === "pop" || name === "sfx-pop") playPop();
+    else if (name === "boing") tone(520, 160, 0.22, "sine", 0.14, 0);
+    else if (name === "chime" || name === "sparkle" || name === "fanfare") {
+      tone(659, 659, 0.12, "triangle", 0.1, 0);
+      tone(988, 988, 0.18, "triangle", 0.1, 0.08);
+    }
+    else if (name === "plop") tone(420, 140, 0.16, "sine", 0.16, 0);
+    else if (name === "balloon") { playPop(); tone(1400, 400, 0.08, "sine", 0.12, 0); }
+  }
+
+  function playAnimalSfx(id) {
+    playSfx("sfx-animal-" + id);
+  }
+
+  function startMusic() {
+    if (!musicOn || !audioUnlocked) return;
+    try {
+      if (!musicEl) {
+        musicEl = new Audio("./audio/bgm.mp3");
+        musicEl.loop = true;
+        musicEl.volume = 0.16;
+      }
+      const p = musicEl.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (_) {}
+  }
+  function stopMusic() {
+    if (musicEl) { try { musicEl.pause(); } catch (_) {} }
+  }
+  function setMusic(on) {
+    musicOn = !!on;
+    try { localStorage.setItem("leelee-music", musicOn ? "on" : "off"); } catch (_) {}
+    updateMusicBtn();
+    if (musicOn) startMusic(); else stopMusic();
+  }
+  function updateMusicBtn() {
+    if (!els.btnMusic) return;
+    els.btnMusic.textContent = musicOn ? "Music on" : "Music off";
+    els.btnMusic.classList.toggle("is-off", !musicOn);
+  }
+
+  function leoTalk() {
+    ["startMascot", "homeMascot", "findMascot", "playLeo", "celebrateMascot"].forEach((k) => {
+      const el = els[k];
+      if (!el || el.hidden) return;
+      el.classList.remove("is-talking");
+      void el.offsetWidth;
+      el.classList.add("is-talking");
+    });
+  }
+
+  function hideHand() {
+    if (els.hintHand) els.hintHand.hidden = true;
+    clearTimeout(hintHideTimer);
+  }
+  function showHand(spec) {
+    const hand = els.hintHand;
+    if (!hand) return;
+    if (!spec || !spec.el || !spec.el.getBoundingClientRect) { hideHand(); return; }
+    if (!hand.innerHTML) hand.innerHTML = Art.hand();
+    const rect = spec.el.getBoundingClientRect();
+    const app = document.getElementById("app").getBoundingClientRect();
+    hand.hidden = false;
+    hand.classList.toggle("is-drag", spec.gesture === "drag");
+    hand.style.left = (rect.left + rect.width * 0.5 - app.left) + "px";
+    hand.style.top = (rect.top + rect.height * 0.55 - app.top) + "px";
+    if (spec.gesture === "drag" && spec.toEl) {
+      const to = spec.toEl.getBoundingClientRect();
+      hand.style.setProperty("--dx", (to.left - rect.left) + "px");
+      hand.style.setProperty("--dy", (to.top - rect.top) + "px");
+    } else {
+      hand.style.setProperty("--dx", "40px");
+      hand.style.setProperty("--dy", "-80px");
+    }
+    clearTimeout(hintHideTimer);
+    hintHideTimer = setTimeout(hideHand, 2800);
+  }
+  function clearHint() {
+    clearInterval(hintTimer);
+    hintTimer = 0;
+    hintSpec = null;
+    hideHand();
+  }
+  function setHint(spec) {
+    clearHint();
+    hintSpec = spec || null;
+    if (!hintSpec) return;
+    leoTalk();
+    if (hintSpec.id || hintSpec.text) speak(hintSpec.id, hintSpec.text);
+    // brief delay so layout has settled
+    setTimeout(() => { if (hintSpec === spec) showHand(spec); }, 350);
+    hintTimer = setInterval(() => {
+      if (!hintSpec) return;
+      leoTalk();
+      speak(hintSpec.id, hintSpec.text);
+      showHand(hintSpec);
+    }, 6000);
+  }
+
+  function floatHeart(fromEl) {
+    const app = document.getElementById("app");
+    const r = fromEl.getBoundingClientRect();
+    const a = app.getBoundingClientRect();
+    const h = document.createElement("div");
+    h.className = "float-heart";
+    h.innerHTML = Art.heart();
+    h.style.left = (r.left + r.width / 2 - a.left - 18) + "px";
+    h.style.top = (r.top - a.top) + "px";
+    app.appendChild(h);
+    setTimeout(() => h.remove(), 850);
+  }
+
+  function openGrownups() {
+    if (!els.grownups) return;
+    updateMusicBtn();
+    els.grownups.hidden = false;
+  }
+  function closeGrownups() {
+    if (els.grownups) els.grownups.hidden = true;
+  }
+
   // ---- Screens ----
   const SCREEN_IDS = {
     start: els.start, home: els.home, world: els.world,
-    explore: els.explore, find: els.find, count: els.count, stickers: els.stickers,
+    explore: els.explore, find: els.find, count: els.count,
+    stickers: els.stickers, play: els.play,
   };
 
   function showScreen(name) {
@@ -297,20 +450,27 @@
       el.hidden = !on;
       el.classList.toggle("is-active", on);
     });
-    const inPlay = name === "world" || name === "explore" || name === "find" ||
-      name === "count" || name === "stickers";
-    els.btnHome.hidden = !inPlay;
+    const showHouse = name !== "start";
+    els.btnHome.hidden = !showHouse;
     hideSpotlight();
     hideCelebrate();
+    closeGrownups();
+    clearHint();
     clearTimeout(findAdvanceTimer);
     clearTimeout(countAdvanceTimer);
     findBusy = false;
     document.body.classList.remove("is-celebrate");
+    if (els.playLeo) {
+      els.playLeo.hidden = name !== "play";
+      if (name === "play") els.playLeo.innerHTML = Art.mascot();
+    }
   }
 
   function goHome() {
     stopSpeech();
     sessionWins = 0;
+    streak = 0;
+    if (els.playStage) els.playStage.innerHTML = "";
     showScreen("home");
   }
 
@@ -364,7 +524,9 @@
     els.celebrate.hidden = false;
     burstConfetti();
     playYay();
+    playSfx("fanfare");
     speak("great-job", "Great job!", { pitch: 1.25, rate: 0.9 });
+    leoTalk();
   }
 
   function shuffle(arr) {
@@ -390,6 +552,11 @@
   function openWorld(world) {
     currentWorld = world;
     showScreen("world");
+    if (window.LeeleePlay && LeeleePlay.buildWorldGrid) {
+      LeeleePlay.buildWorldGrid(world);
+    }
+    const first = els.worldGrid && els.worldGrid.querySelector(".mode-card");
+    setHint({ id: "pick-game", text: "Pick a game!", el: first, gesture: "tap" });
   }
 
   function startExplore() {
@@ -412,6 +579,9 @@
       buildNumberExplore();
     }
     showScreen("explore");
+    if (currentWorld === "letters") setHint({ id: "tap-a-letter", text: "Tap a letter!", el: els.grid.querySelector(".animal-btn"), gesture: "tap" });
+    else if (currentWorld === "numbers") setHint({ id: "tap-a-number", text: "Tap a number!", el: els.grid.querySelector(".animal-btn"), gesture: "tap" });
+    else setHint({ id: "tap-an-animal", text: "Tap an animal!", el: els.grid.querySelector(".animal-btn"), gesture: "tap" });
   }
 
   function startFind() {
@@ -436,17 +606,29 @@
     });
   }
   function onExploreAnimal(animal, btn) {
-    playPop();
-    btn.classList.remove("is-bounce");
+    playSfx("pop");
+    playAnimalSfx(animal.id);
+    const n = (tapCounts[animal.id] = (tapCounts[animal.id] || 0) + 1);
+    btn.classList.remove("is-bounce", "is-wiggle", "is-spin");
     void btn.offsetWidth;
-    btn.classList.add("is-bounce");
-    setTimeout(() => btn.classList.remove("is-bounce"), 750);
+    if (n >= 3) {
+      btn.classList.add("is-spin");
+      playSfx("sparkle");
+      floatHeart(btn);
+    } else if (n === 2) {
+      btn.classList.add("is-wiggle");
+      playSfx("boing");
+    } else {
+      btn.classList.add("is-bounce");
+    }
+    setTimeout(() => btn.classList.remove("is-bounce", "is-wiggle", "is-spin"), 800);
     showSpotlight({ html: artHtml(animal.art) });
     speak("animal-" + animal.id, animal.name + "! " + animal.sound + "!");
     if (awardSticker("animal-" + animal.id)) {
       btn.classList.add("has-star");
       awardStar();
     }
+    setHint({ id: "tap-an-animal", text: "Tap an animal!", el: btn, gesture: "tap" });
   }
 
   // ---- Letters ----
@@ -467,7 +649,7 @@
     });
   }
   function onExploreLetter(item, btn) {
-    playPop();
+    playSfx("pop");
     btn.classList.remove("is-bounce");
     void btn.offsetWidth;
     btn.classList.add("is-bounce");
@@ -527,17 +709,22 @@
         if (state.done || btn.classList.contains("is-counted")) return;
         btn.classList.add("is-counted");
         state.tapped += 1;
-        playPop();
+        playSfx("pop");
         speak("count-" + state.tapped, NUM_WORDS[state.tapped - 1] + "!");
         if (state.tapped >= item.n) {
           state.done = true;
+          clearHint();
           onCountComplete(item);
+        } else {
+          const next = els.countObjects.querySelector(".count-obj:not(.is-counted)");
+          setHint({ id: "lets-count", text: "Count with me!", el: next, gesture: "tap" });
         }
       });
       els.countObjects.appendChild(btn);
     }
     showScreen("count");
-    speak("lets-count", "Let's count!");
+    const firstObj = els.countObjects.querySelector(".count-obj");
+    setHint({ id: "lets-count", text: "Count with me!", el: firstObj, gesture: "tap" });
   }
 
   function onCountComplete(item) {
@@ -608,17 +795,32 @@
       btn.dataset.id = item.id;
       els.choices.appendChild(btn);
     });
-    promptFind(target);
+    promptFind(target, true);
   }
 
-  function promptFind(target) {
+  function promptFind(target, isNew) {
+    let id, text, tapId, tapText;
     if (findKind === "letters") {
-      speak("where-letter-" + target.id, "Where is the " + target.letter + "?");
+      id = "where-letter-" + target.id;
+      text = "Where is the " + target.letter + "?";
+      tapId = "tap-letter-" + target.id;
+      tapText = "Tap the " + target.letter + "!";
     } else if (findKind === "numbers") {
-      speak("where-number-" + target.n, "Where is " + target.word + "?");
+      id = "where-number-" + target.n;
+      text = "Where is " + target.word + "?";
+      tapId = "tap-number-" + target.n;
+      tapText = "Tap the " + target.word + "!";
     } else {
-      speak("where-animal-" + target.id, "Where is the " + target.name + "?");
+      id = "where-animal-" + target.id;
+      text = "Where is the " + target.name + "?";
+      tapId = "tap-animal-" + target.id;
+      tapText = "Tap the " + target.name + "!";
     }
+    const right = els.choices.querySelector('.animal-btn[data-id="' + target.id + '"]');
+    if (isNew) speak(id, text);
+    else speak(tapId, tapText);
+    setHint({ id: tapId, text: tapText, el: right, gesture: "tap" });
+    leoTalk();
   }
 
   function praiseFind(item) {
@@ -639,9 +841,11 @@
       playYay();
       burstConfetti();
       document.body.classList.add("is-celebrate");
+      clearHint();
       praiseFind(item);
       awardStar();
       awardSticker(stickerId(findKind, item));
+      playSfx("sparkle");
       findRound += 1;
       sessionWins += 1;
       clearTimeout(findAdvanceTimer);
@@ -658,7 +862,7 @@
     }
   }
 
-  // ---- Stickers ----
+  // ---- Stickers (drag onto a scene) ----
   function allStickerItems() {
     const list = [];
     ANIMALS.forEach((a) => list.push({ id: "animal-" + a.id, color: a.color, html: `<span class="art">${artHtml(a.art)}</span>` }));
@@ -666,29 +870,132 @@
     NUMBERS.forEach((a) => list.push({ id: "number-" + a.id, color: a.color, html: numberCardHtml(a) }));
     return list;
   }
+  function loadScene() {
+    try { return JSON.parse(localStorage.getItem(STORE + "-scene") || "[]") || []; }
+    catch (_) { return []; }
+  }
+  function saveScene(items) {
+    try { localStorage.setItem(STORE + "-scene", JSON.stringify(items)); } catch (_) {}
+  }
   function buildStickers() {
-    const items = allStickerItems().filter((s) => hasSticker(s.id));
-    const pages = Math.max(1, Math.ceil(items.length / STICKERS_PER_PAGE) || 1);
-    if (stickerPage < 0) stickerPage = pages - 1;
-    if (stickerPage >= pages) stickerPage = 0;
-    const slice = items.slice(stickerPage * STICKERS_PER_PAGE, stickerPage * STICKERS_PER_PAGE + STICKERS_PER_PAGE);
-    els.stickerGrid.innerHTML = "";
-    for (let i = 0; i < STICKERS_PER_PAGE; i++) {
-      const cell = document.createElement("div");
-      cell.className = "sticker";
-      if (slice[i]) {
-        cell.style.background = slice[i].color;
-        cell.innerHTML = slice[i].html;
-      } else {
-        cell.classList.add("is-empty");
+    const catalog = allStickerItems();
+    const byId = {};
+    catalog.forEach((s) => { byId[s.id] = s; });
+    els.stickerScene.innerHTML = "";
+    els.stickerTray.innerHTML = "";
+    loadScene().forEach((p) => {
+      if (!byId[p.id]) return;
+      placeSceneSticker(byId[p.id], p.x, p.y);
+    });
+    catalog.filter((s) => hasSticker(s.id)).forEach((s) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "tray-item";
+      item.style.background = s.color;
+      item.innerHTML = s.html;
+      item.setAttribute("aria-label", s.id);
+      enableDrag(item, (cx, cy, ev) => dropTraySticker(s, ev));
+      els.stickerTray.appendChild(item);
+    });
+    const first = els.stickerTray.querySelector(".tray-item");
+    setHint({ id: "drag-a-sticker", text: "Drag a sticker onto the picture!", el: first, toEl: els.stickerScene, gesture: first ? "drag" : "tap" });
+  }
+  function placeSceneSticker(item, x, y) {
+    const el = document.createElement("div");
+    el.className = "sticker-on-scene";
+    el.dataset.id = item.id;
+    el.style.left = x + "%";
+    el.style.top = y + "%";
+    el.innerHTML = item.html;
+    enableDrag(el, null, () => persistScene());
+    els.stickerScene.appendChild(el);
+  }
+  function dropTraySticker(item, ev) {
+    const sr = els.stickerScene.getBoundingClientRect();
+    const x = ev.clientX, y = ev.clientY;
+    if (x < sr.left || x > sr.right || y < sr.top || y > sr.bottom) return;
+    const pctX = ((x - sr.left) / sr.width) * 100 - 8;
+    const pctY = ((y - sr.top) / sr.height) * 100 - 8;
+    placeSceneSticker(item, Math.max(0, Math.min(84, pctX)), Math.max(0, Math.min(80, pctY)));
+    playSfx("plop");
+    playSfx("sparkle");
+    persistScene();
+  }
+  function persistScene() {
+    const sr = els.stickerScene.getBoundingClientRect();
+    const items = [];
+    els.stickerScene.querySelectorAll(".sticker-on-scene").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      items.push({
+        id: el.dataset.id,
+        x: ((r.left - sr.left) / sr.width) * 100,
+        y: ((r.top - sr.top) / sr.height) * 100,
+      });
+    });
+    saveScene(items);
+  }
+  function enableDrag(el, onDrop, onMoveEnd) {
+    let ox = 0, oy = 0, dragging = false, moved = false;
+    el.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragging = true; moved = false;
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      const r = el.getBoundingClientRect();
+      ox = e.clientX - r.left; oy = e.clientY - r.top;
+      el.classList.add("is-dragging");
+      if (el.classList.contains("tray-item")) {
+        el.style.position = "fixed";
+        el.style.zIndex = "30";
+        el.style.left = (e.clientX - ox) + "px";
+        el.style.top = (e.clientY - oy) + "px";
+        el.style.width = r.width + "px";
+        el.style.height = r.height + "px";
       }
-      els.stickerGrid.appendChild(cell);
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      moved = true;
+      if (el.classList.contains("sticker-on-scene")) {
+        const sr = els.stickerScene.getBoundingClientRect();
+        let x = e.clientX - sr.left - ox;
+        let y = e.clientY - sr.top - oy;
+        el.style.left = Math.max(0, Math.min(sr.width - el.offsetWidth, x)) + "px";
+        el.style.top = Math.max(0, Math.min(sr.height - el.offsetHeight, y)) + "px";
+      } else {
+        el.style.left = (e.clientX - ox) + "px";
+        el.style.top = (e.clientY - oy) + "px";
+      }
+    });
+    function end(e) {
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove("is-dragging");
+      if (onDrop && moved) onDrop(e.clientX, e.clientY, e);
+      if (el.classList.contains("tray-item")) {
+        el.style.position = "";
+        el.style.zIndex = "";
+        el.style.left = "";
+        el.style.top = "";
+        el.style.width = "";
+        el.style.height = "";
+      } else if (onMoveEnd) {
+        // convert px back to %
+        const sr = els.stickerScene.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        el.style.left = ((r.left - sr.left) / sr.width) * 100 + "%";
+        el.style.top = ((r.top - sr.top) / sr.height) * 100 + "%";
+        onMoveEnd();
+      }
     }
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
   }
 
-  // ---- Parent long-press home (1.5s) ----
+  // ---- Parent long-press (0.5s) opens grown-ups ----
   (function setupParentHome() {
-    const HOLD_MS = 1500;
+    const HOLD_MS = 500;
     let timer = 0;
     let holding = false;
     function startHold(e) {
@@ -709,7 +1016,7 @@
         if (!holding) return;
         holding = false;
         els.btnHome.classList.remove("is-holding");
-        goHome();
+        openGrownups();
       }, HOLD_MS);
     }
     function endHold(e) {
@@ -729,24 +1036,32 @@
   // ---- Navigation ----
   els.btnStart.addEventListener("click", () => {
     unlockAudio();
+    startMusic();
+    playSfx("fanfare");
     speak("hi", "Hi Leelee! Let's play!", { pitch: 1.22, rate: 0.9 });
     playYay();
+    leoTalk();
     showScreen("home");
+    setHint({ id: "pick-game", text: "Pick a game!", el: els.btnWorldAnimals, gesture: "tap" });
   });
-  els.btnWorldAnimals.addEventListener("click", () => openWorld("animals"));
-  els.btnWorldLetters.addEventListener("click", () => openWorld("letters"));
-  els.btnWorldNumbers.addEventListener("click", () => openWorld("numbers"));
-  els.btnExplore.addEventListener("click", () => { unlockAudio(); startExplore(); });
-  els.btnFind.addEventListener("click", () => { unlockAudio(); startFind(); });
-  els.btnPrev.addEventListener("click", () => { letterPage -= 1; buildLetterExplore(); });
-  els.btnNext.addEventListener("click", () => { letterPage += 1; buildLetterExplore(); });
+  els.btnWorldAnimals.addEventListener("click", () => { playSfx("pop"); openWorld("animals"); });
+  els.btnWorldLetters.addEventListener("click", () => { playSfx("pop"); openWorld("letters"); });
+  els.btnWorldNumbers.addEventListener("click", () => { playSfx("pop"); openWorld("numbers"); });
+  els.btnPrev.addEventListener("click", () => { playSfx("pop"); letterPage -= 1; buildLetterExplore(); setHint({ id: "tap-a-letter", text: "Tap a letter!", el: els.grid.querySelector(".animal-btn"), gesture: "tap" }); });
+  els.btnNext.addEventListener("click", () => { playSfx("pop"); letterPage += 1; buildLetterExplore(); setHint({ id: "tap-a-letter", text: "Tap a letter!", el: els.grid.querySelector(".animal-btn"), gesture: "tap" }); });
   els.btnStickers.addEventListener("click", () => {
-    stickerPage = 0;
+    playSfx("pop");
     buildStickers();
     showScreen("stickers");
+    const first = els.stickerTray.querySelector(".tray-item");
+    setHint({ id: "drag-a-sticker", text: "Drag a sticker onto the picture!", el: first, toEl: els.stickerScene, gesture: first ? "drag" : "tap" });
   });
-  els.btnStickerPrev.addEventListener("click", () => { stickerPage -= 1; buildStickers(); });
-  els.btnStickerNext.addEventListener("click", () => { stickerPage += 1; buildStickers(); });
+  if (els.btnMusic) els.btnMusic.addEventListener("click", () => {
+    setMusic(!musicOn);
+    speak(musicOn ? "music-is-on" : "music-is-off", musicOn ? "Music is on." : "Music is off.");
+  });
+  if (els.btnGrownupsHome) els.btnGrownupsHome.addEventListener("click", () => { closeGrownups(); goHome(); });
+  if (els.btnGrownupsClose) els.btnGrownupsClose.addEventListener("click", () => { closeGrownups(); });
   els.spotlight.addEventListener("click", hideSpotlight);
   els.btnReplay.addEventListener("click", () => {
     hideCelebrate();
@@ -759,6 +1074,11 @@
       els.explore.classList.remove("has-pager");
       buildNumberExplore();
       showScreen("explore");
+      setHint({ id: "tap-a-number", text: "Tap a number!", el: els.grid.querySelector(".animal-btn"), gesture: "tap" });
+    } else if (window.LeeleePlay && LeeleePlay.replay && (lastActivity === "help" || lastActivity === "peek" || lastActivity === "balloons" || lastActivity === "trace")) {
+      LeeleePlay.replay();
+    } else if (lastActivity === "explore") {
+      startExplore();
     } else {
       showScreen("world");
     }
@@ -771,7 +1091,10 @@
   document.addEventListener("gestureend", (e) => e.preventDefault());
   document.addEventListener("dblclick", (e) => e.preventDefault());
   document.addEventListener("dragstart", (e) => e.preventDefault());
-  document.addEventListener("touchmove", (e) => { e.preventDefault(); }, { passive: false });
+  document.addEventListener("touchmove", (e) => {
+    if (e.target && e.target.closest && e.target.closest(".sticker-tray, .grownups-card")) return;
+    e.preventDefault();
+  }, { passive: false });
 
   if ("speechSynthesis" in window) {
     refreshVoice();
@@ -787,9 +1110,8 @@
   els.startMascot.innerHTML = Art.mascot();
   els.homeMascot.innerHTML = Art.mascot();
   els.btnStickers.innerHTML = Art.book();
-  els.btnExplore.innerHTML = `<span class="mode-art-svg">${Art.mag()}</span>`;
-  els.btnFind.innerHTML = `<span class="mode-art-svg">${Art.question()}</span>`;
   els.btnReplay.innerHTML = Art.replay();
+  updateMusicBtn();
 
   function fillWorld(el, htmls) {
     const wrap = document.createElement("div");
@@ -806,5 +1128,30 @@
   fillWorld(els.btnWorldLetters, [Art.letter("A", "#e63946"), Art.letter("B", "#4d96ff"), Art.letter("C", "#f4a261")]);
   fillWorld(els.btnWorldNumbers, [Art.letter("1", "#e85d04"), Art.letter("2", "#3ea016"), Art.letter("3", "#4d96ff")]);
   renderStarTray();
+
+  window.Leelee = {
+    Art: Art, ANIMALS: ANIMALS, LETTERS: LETTERS, NUMBERS: NUMBERS, NUM_WORDS: NUM_WORDS,
+    els: els, speak: speak, stopSpeech: stopSpeech, unlockAudio: unlockAudio,
+    awardStar: awardStar, awardSticker: awardSticker, hasSticker: hasSticker,
+    playSfx: playSfx, playAnimalSfx: playAnimalSfx, playPop: playPop, playYay: playYay,
+    burstConfetti: burstConfetti, showCelebrate: showCelebrate, hideCelebrate: hideCelebrate,
+    showScreen: showScreen, goHome: goHome, shuffle: shuffle, makeBtn: makeBtn,
+    artHtml: artHtml, setHint: setHint, clearHint: clearHint, showHand: showHand,
+    hideHand: hideHand, leoTalk: leoTalk, floatHeart: floatHeart,
+    startExplore: startExplore, startFind: startFind, startCount: startCount,
+    letterCardHtml: letterCardHtml, numberCardHtml: numberCardHtml,
+    SESSION_GOAL: SESSION_GOAL,
+    get currentWorld() { return currentWorld; },
+    get sessionWins() { return sessionWins; },
+    set sessionWins(v) { sessionWins = v; },
+    get lastActivity() { return lastActivity; },
+    set lastActivity(v) { lastActivity = v; },
+    addWin: function () {
+      sessionWins += 1;
+      if (sessionWins >= SESSION_GOAL) showCelebrate();
+      return sessionWins;
+    }
+  };
+
   showScreen("start");
 })();

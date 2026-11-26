@@ -507,3 +507,193 @@ window.LeeleeArt = {
   letter: letterGlyph, star: starSvg, mag: magSvg, question: questionSvg,
   replay: replaySvg, book: bookSvg, paw: pawSvg
 };
+
+
+function haySvg() {
+  return svg(`
+    <ellipse cx="60" cy="86" rx="40" ry="16" fill="#e0a15a"/>
+    <path d="M28 86 q16 -54 8 -70" stroke="#f4d58d" stroke-width="8" stroke-linecap="round" fill="none"/>
+    <path d="M44 88 q8 -60 0 -72" stroke="#e8c56b" stroke-width="8" stroke-linecap="round" fill="none"/>
+    <path d="M60 88 q0 -64 6 -74" stroke="#f4d58d" stroke-width="8" stroke-linecap="round" fill="none"/>
+    <path d="M74 88 q-6 -58 8 -72" stroke="#d4a373" stroke-width="8" stroke-linecap="round" fill="none"/>
+    <path d="M88 86 q-12 -50 6 -68" stroke="#e8c56b" stroke-width="8" stroke-linecap="round" fill="none"/>
+  `);
+}
+function boneSvg() {
+  return svg(`
+    <rect x="30" y="52" width="60" height="16" rx="8" fill="#fff6e8" stroke="#6b3f24" stroke-width="4"/>
+    <circle cx="28" cy="48" r="13" fill="#fff6e8" stroke="#6b3f24" stroke-width="4"/>
+    <circle cx="28" cy="72" r="13" fill="#fff6e8" stroke="#6b3f24" stroke-width="4"/>
+    <circle cx="92" cy="48" r="13" fill="#fff6e8" stroke="#6b3f24" stroke-width="4"/>
+    <circle cx="92" cy="72" r="13" fill="#fff6e8" stroke="#6b3f24" stroke-width="4"/>
+    <rect x="34" y="54" width="52" height="12" rx="6" fill="#fff6e8"/>
+  `);
+}
+function fishSvg() {
+  return svg(`
+    <ellipse cx="58" cy="60" rx="32" ry="18" fill="#4d96ff"/>
+    <path d="M88 60 L112 42 L108 60 L112 78 Z" fill="#3a7bd5"/>
+    <circle cx="42" cy="56" r="4" fill="#2a1a0a"/>
+    <circle cx="41" cy="54.5" r="1.3" fill="#fff"/>
+    <path d="M58 46 q8 0 8 0" stroke="#3a7bd5" stroke-width="3"/>
+  `);
+}
+function breadSvg() {
+  return svg(`
+    <ellipse cx="60" cy="64" rx="38" ry="26" fill="#e8c39e"/>
+    <ellipse cx="60" cy="60" rx="30" ry="18" fill="#f3d7a8"/>
+    <path d="M42 56 q8 -8 0 2 M60 52 q8 -8 0 2 M76 56 q8 -8 0 2" fill="none" stroke="#d4a373" stroke-width="3" stroke-linecap="round"/>
+  `);
+}
+function cornSvg() {
+  return svg(`
+    <ellipse cx="60" cy="64" rx="18" ry="40" fill="#ffd23f"/>
+    <g fill="#ffe66d">
+      <circle cx="52" cy="44" r="4"/><circle cx="68" cy="44" r="4"/>
+      <circle cx="52" cy="58" r="4"/><circle cx="68" cy="58" r="4"/>
+      <circle cx="52" cy="72" r="4"/><circle cx="68" cy="72" r="4"/>
+      <circle cx="60" cy="50" r="4"/><circle cx="60" cy="64" r="4"/><circle cx="60" cy="78" r="4"/>
+    </g>
+    <path d="M48 28 Q60 8 72 28" fill="#3ea016"/>
+    <path d="M40 86 Q28 70 44 60" fill="#5cc02a"/>
+    <path d="M80 86 Q92 70 76 60" fill="#5cc02a"/>
+  `);
+}
+function steakSvg() {
+  return svg(`
+    <ellipse cx="60" cy="62" rx="36" ry="28" fill="#c1121f"/>
+    <ellipse cx="58" cy="62" rx="22" ry="16" fill="#ff8a94"/>
+    <path d="M40 54 q10 8 0 16 M52 48 q10 10 0 20 M64 48 q10 10 0 20" fill="none" stroke="#e63946" stroke-width="3" stroke-linecap="round"/>
+  `);
+}
+function peanutSvg() {
+  return svg(`
+    <ellipse cx="48" cy="72" rx="18" ry="22" fill="#e0a15a" transform="rotate(-20 48 72)"/>
+    <ellipse cx="72" cy="50" rx="16" ry="20" fill="#e8c56b" transform="rotate(-20 72 50)"/>
+    <g fill="#c9854a">
+      <circle cx="44" cy="70" r="2.2"/><circle cx="52" cy="76" r="2.2"/>
+      <circle cx="70" cy="48" r="2.2"/><circle cx="76" cy="54" r="2.2"/>
+    </g>
+  `);
+}
+function bananaSvg() {
+  return svg(`
+    <path d="M28 40 Q20 80 48 100 Q90 110 100 70 Q86 86 60 86 Q36 78 36 48 Z" fill="#ffd23f"/>
+    <path d="M32 46 Q28 76 50 94" fill="none" stroke="#e8c56b" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="30" cy="38" rx="8" ry="6" fill="#5cc02a"/>
+  `);
+}
+function flySvg() {
+  return svg(`
+    <ellipse cx="44" cy="50" rx="16" ry="10" fill="#c8ecff" opacity="0.85"/>
+    <ellipse cx="76" cy="50" rx="16" ry="10" fill="#c8ecff" opacity="0.85"/>
+    <ellipse cx="60" cy="62" rx="14" ry="16" fill="#3a2a1a"/>
+    <circle cx="54" cy="58" r="2.5" fill="#fff"/>
+    <circle cx="66" cy="58" r="2.5" fill="#fff"/>
+  `);
+}
+function barnSvg() {
+  return svg(`
+    <path d="M16 58 L60 18 L104 58 V104 H16 Z" fill="#e63946"/>
+    <rect x="16" y="58" width="88" height="46" fill="#c1121f"/>
+    <rect x="46" y="70" width="28" height="34" fill="#6b3f24"/>
+    <path d="M46 70 L60 58 L74 70 Z" fill="#6b3f24"/>
+    <rect x="24" y="68" width="14" height="12" fill="#fff0a8"/>
+    <rect x="82" y="68" width="14" height="12" fill="#fff0a8"/>
+  `);
+}
+function doghouseSvg() {
+  return svg(`
+    <path d="M18 64 L60 22 L102 64 V104 H18 Z" fill="#d4a373"/>
+    <rect x="18" y="64" width="84" height="40" fill="#c9854a"/>
+    <path d="M60 22 L108 64 H92 L60 36 Z" fill="#8a5a2b"/>
+    <ellipse cx="60" cy="104" rx="18" ry="22" fill="#6b3f24"/>
+  `);
+}
+function pondSvg() {
+  return svg(`
+    <ellipse cx="60" cy="70" rx="48" ry="28" fill="#4d96ff"/>
+    <ellipse cx="60" cy="70" rx="36" ry="18" fill="#7ec8ff"/>
+    <path d="M36 64 q10 6 20 0" fill="none" stroke="#c8ecff" stroke-width="3" stroke-linecap="round"/>
+    <path d="M64 76 q8 5 16 0" fill="none" stroke="#c8ecff" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="28" cy="86" rx="10" ry="6" fill="#5cc02a"/>
+    <ellipse cx="92" cy="88" rx="12" ry="6" fill="#3ea016"/>
+  `);
+}
+function caveSvg() {
+  return svg(`
+    <path d="M10 104 Q16 28 60 20 Q104 28 110 104 Z" fill="#8a8a9a"/>
+    <path d="M28 104 Q32 50 60 44 Q88 50 92 104 Z" fill="#3a2a1a"/>
+    <circle cx="30" cy="40" r="6" fill="#b0b0c0"/>
+  `);
+}
+function coopSvg() {
+  return svg(`
+    <rect x="22" y="50" width="76" height="54" rx="4" fill="#f3d7a8"/>
+    <path d="M18 54 L60 22 L102 54 Z" fill="#e63946"/>
+    <rect x="48" y="70" width="24" height="34" fill="#8a5a2b"/>
+    <rect x="30" y="62" width="14" height="10" fill="#7ec8ff"/>
+    <rect x="76" y="62" width="14" height="10" fill="#7ec8ff"/>
+  `);
+}
+function cushionSvg() {
+  return svg(`
+    <ellipse cx="60" cy="70" rx="46" ry="28" fill="#ff8fab"/>
+    <ellipse cx="60" cy="66" rx="36" ry="20" fill="#ffb3c6"/>
+    <circle cx="32" cy="56" r="6" fill="#ff85a1"/>
+    <circle cx="88" cy="56" r="6" fill="#ff85a1"/>
+  `);
+}
+function bushSvg() {
+  return svg(`
+    <circle cx="40" cy="70" r="28" fill="#3ea016"/>
+    <circle cx="80" cy="70" r="28" fill="#3ea016"/>
+    <circle cx="60" cy="48" r="30" fill="#5cc02a"/>
+    <circle cx="60" cy="70" r="22" fill="#7bcb4d"/>
+  `);
+}
+function handSvg() {
+  return svg(`
+    <path d="M52 108 V58 a8 8 0 0 1 16 0 v22
+             M68 80 V46 a8 8 0 0 1 16 0 v30
+             M84 82 V54 a8 8 0 0 1 16 0 v30
+             M100 84 V62 a8 8 0 0 1 14 6 V108
+             M52 80 C 28 80 28 108 48 108 H104 V108"
+          fill="#ffd6a5" stroke="#c9854a" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M52 58 V36 a8 8 0 0 1 16 0 v22" fill="#ffd6a5" stroke="#c9854a" stroke-width="4" stroke-linejoin="round"/>
+  `);
+}
+function heartSvg() {
+  return svg(`
+    <path d="M60 100 C 20 70 16 40 36 28 C 48 20 60 30 60 42 C 60 30 72 20 84 28 C 104 40 100 70 60 100 Z" fill="#ff6b6b"/>
+  `);
+}
+function balloonSvg(color) {
+  const c = color || "#ff6b6b";
+  return svg(`
+    <ellipse cx="60" cy="48" rx="32" ry="40" fill="${c}"/>
+    <ellipse cx="48" cy="36" rx="10" ry="14" fill="#fff" opacity="0.35"/>
+    <path d="M60 88 L56 94 L64 94 Z" fill="${c}"/>
+    <path d="M60 94 q8 10 0 20 q-8 10 0 18" fill="none" stroke="#6b3f24" stroke-width="3" stroke-linecap="round"/>
+  `);
+}
+
+window.LeeleeArt.hay = haySvg;
+window.LeeleeArt.bone = boneSvg;
+window.LeeleeArt.fish = fishSvg;
+window.LeeleeArt.bread = breadSvg;
+window.LeeleeArt.corn = cornSvg;
+window.LeeleeArt.steak = steakSvg;
+window.LeeleeArt.peanut = peanutSvg;
+window.LeeleeArt.banana = bananaSvg;
+window.LeeleeArt.fly = flySvg;
+window.LeeleeArt.barn = barnSvg;
+window.LeeleeArt.doghouse = doghouseSvg;
+window.LeeleeArt.pond = pondSvg;
+window.LeeleeArt.cave = caveSvg;
+window.LeeleeArt.coop = coopSvg;
+window.LeeleeArt.cushion = cushionSvg;
+window.LeeleeArt.bush = bushSvg;
+window.LeeleeArt.hand = handSvg;
+window.LeeleeArt.heart = heartSvg;
+window.LeeleeArt.balloon = balloonSvg;

@@ -2,7 +2,7 @@
 
 A full-screen, touch-only learning game for a 2-year-old. Leo the lion guides short activities about **animal sounds**, **letters (A–Z)**, and **numbers (1–10)**. Stars and stickers celebrate every success. Nothing ever “fails.”
 
-It is a self-contained static site. After the first visit, a service worker keeps everything (including voices) cached so it works **offline**, with no external network calls.
+It is a self-contained static site. After the first visit, a service worker keeps everything (including voices, sound effects, and music) cached so it works **offline**, with no external network calls.
 
 Open in the tablet browser:
 
@@ -21,22 +21,32 @@ https://alshaket.github.io/leelee-animals/
 2. Tap the **menu** (three dots) in the top-right corner.
 3. Tap **Add to Home Screen**. (On some Fire OS versions this is under **Tools**, or the menu says **Install** / **Add to Fire Tablet**.)
 4. Choose Add. The icon lands on the Fire home screen.
-5. After the first load, it works offline. If Silk still opens a browser chrome, that’s okay — the game is still full-screen and playable.
+5. After the first load, it works offline.
 
 ## How to play
 
 - The big green button starts the game and turns sound on (needed on iPad and Fire).
 - Home has three worlds: **Animals**, **Letters (ABC)**, and **Numbers (123)**.
-- In each world, the **magnifying glass** is Explore (tap to hear) and the **question mark** is Find it (match the picture at the top).
-- In Numbers Explore, tap a number, then tap each object to count aloud.
+- In each world, pick a picture game:
+  - **Magnifying glass** — Explore (tap to hear). Tap an animal again and again to see it wiggle and spin.
+  - **Question mark** — Find it (match the picture at the top).
+  - **Bone** — Drag food to the animal, or drag the animal to its home.
+  - **Bush** — Peekaboo: find the hiding friend.
+  - **Balloon** — Pop letter or number balloons.
+  - **Letter / number** — Trace the dotted line with a finger.
+- The **book** on the home screen opens the sticker collection. Drag stickers onto the picture.
 - After a few successes, Leo cheers and a big replay button appears.
-- The **book** on the home screen opens the sticker collection.
+- If she pauses, Leo says the instruction again and a little hand shows what to do.
 
 If a tablet has no spoken voices (common on some Fire models), the game still talks using built-in audio, and every prompt also shows a big picture so Leelee can play with the sound off.
 
-## Parent home control
+Gentle background music loops while you play. It can be muted on the grown-ups screen.
 
-A tiny house icon sits in the top-left corner during play. **Press and hold it for 1.5 seconds** (a green ring fills up) to return to the main home screen. A quick tap does nothing, so little fingers will not leave a game by accident.
+## Parent controls (tiny house, top-left)
+
+Press and hold the tiny house for **about half a second** (a green ring fills up). A quick tap does nothing, so little fingers will not leave a game by accident.
+
+That opens **For grown-ups**, with a short how-to-play, a **Music on/off** button, **Home**, and **Keep playing**.
 
 ## What’s inside
 

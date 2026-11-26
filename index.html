@@ -50,10 +50,7 @@
     </section>
 
     <section id="screen-world" class="screen" hidden aria-label="Choose an activity">
-      <div class="mode-row">
-        <button type="button" id="btn-explore" class="mode-card mode-explore" aria-label="Explore"></button>
-        <button type="button" id="btn-find" class="mode-card mode-find" aria-label="Find it"></button>
-      </div>
+      <div id="world-grid" class="world-grid"></div>
     </section>
 
     <section id="screen-explore" class="screen" hidden aria-label="Explore">
@@ -82,15 +79,13 @@
     </section>
 
     <section id="screen-stickers" class="screen" hidden aria-label="Stickers">
-      <div id="sticker-grid" class="sticker-grid"></div>
-      <div class="pager">
-        <button type="button" id="btn-sticker-prev" class="pager-btn" aria-label="Previous">
-          <span class="chev left"></span>
-        </button>
-        <button type="button" id="btn-sticker-next" class="pager-btn" aria-label="Next">
-          <span class="chev right"></span>
-        </button>
-      </div>
+      <div id="sticker-scene" class="sticker-scene"></div>
+      <div id="sticker-tray" class="sticker-tray"></div>
+    </section>
+
+    <section id="screen-play" class="screen" hidden aria-label="Play">
+      <div id="play-leo" class="play-leo mascot-bounce"></div>
+      <div id="play-stage" class="play-stage"></div>
     </section>
 
     <div id="spotlight" class="spotlight" hidden>
@@ -108,7 +103,35 @@
 
     <div id="confetti" class="confetti" aria-hidden="true"></div>
 
-    <button type="button" id="btn-home" class="parent-home" hidden aria-label="Hold to go home">
+    <div id="hint-hand" class="hint-hand" hidden aria-hidden="true"></div>
+
+    <div id="grownups" class="grownups" hidden>
+      <div class="grownups-card">
+        <h2>For grown-ups</h2>
+        <div class="howto">
+          <p>Leelee can play by herself. Everything is a picture, and nothing is a “wrong” ending.</p>
+          <ul>
+            <li><strong>Animals, ABC, 123</strong> — tap a world, then a game.</li>
+            <li><strong>Explore</strong> — tap pictures to hear names and sounds.</li>
+            <li><strong>Find it</strong> — match the picture at the top.</li>
+            <li><strong>Feed / Home</strong> — drag food to the animal, or the animal to its home.</li>
+            <li><strong>Peekaboo</strong> — tap a bush to find the hidden friend.</li>
+            <li><strong>Balloons</strong> — pop letters or numbers.</li>
+            <li><strong>Trace</strong> — follow the dotted line with a finger.</li>
+            <li><strong>Sticker book</strong> — the book on the home screen. Drag stickers onto the picture.</li>
+          </ul>
+          <p>If she pauses, Leo will say the instruction again and a little hand will show what to do.</p>
+          <p>Press and hold the tiny house (about half a second) to open this screen. A quick tap does nothing, so little fingers will not leave a game by accident.</p>
+        </div>
+        <div class="grownups-actions">
+          <button type="button" id="btn-music" class="grownups-btn music-btn" aria-label="Toggle music">Music</button>
+          <button type="button" id="btn-grownups-home" class="grownups-btn home-btn" aria-label="Go to home">Home</button>
+          <button type="button" id="btn-grownups-close" class="grownups-btn close-btn" aria-label="Keep playing">Keep playing</button>
+        </div>
+      </div>
+    </div>
+
+    <button type="button" id="btn-home" class="parent-home" hidden aria-label="Hold for grown-ups">
       <svg class="hold-ring" viewBox="0 0 36 36" aria-hidden="true">
         <circle class="ring-bg" cx="18" cy="18" r="15"></circle>
         <circle class="ring-fg" cx="18" cy="18" r="15"></circle>
@@ -120,5 +143,6 @@
   </div>
   <script src="./js/art.js"></script>
   <script src="./app.js"></script>
+  <script src="./js/play.js"></script>
 </body>
 </html>
