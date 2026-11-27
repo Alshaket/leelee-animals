@@ -470,15 +470,16 @@ button {
   top: max(6px, env(safe-area-inset-top));
   left: max(6px, env(safe-area-inset-left));
   z-index: 8;
-  width: 34px;
-  height: 34px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: rgba(255,255,255,0.28);
   box-shadow: none;
   display: grid;
   place-items: center;
-  opacity: 0.38;
+  opacity: 0.45;
   overflow: visible;
+  touch-action: none;
 }
 .parent-home[hidden] { display: none !important; }
 .parent-home.is-holding {
@@ -494,9 +495,9 @@ button {
 }
 .hold-ring {
   position: absolute;
-  inset: -3px;
-  width: 40px;
-  height: 40px;
+  inset: -2px;
+  width: 52px;
+  height: 52px;
   transform: rotate(-90deg);
 }
 .hold-ring .ring-bg {
@@ -608,6 +609,7 @@ body.is-celebrate .backdrop {
   align-items: center;
   justify-content: center;
   gap: 2vmin;
+  overflow: hidden;
 }
 .world-card .world-art > * {
   height: 100%;
@@ -1104,6 +1106,7 @@ body.is-celebrate .backdrop {
   position: relative;
   display: grid;
   place-items: end center;
+  touch-action: manipulation;
 }
 .peek-door .bush,
 .peek-door .hid {
@@ -1141,7 +1144,7 @@ body.is-celebrate .backdrop {
   flex-direction: column;
   align-items: center;
   animation: floaty 3.6s ease-in-out infinite;
-  touch-action: manipulation;
+  touch-action: none;
 }
 .balloon-item .glyph {
   position: absolute;
@@ -1218,7 +1221,7 @@ body.is-celebrate .backdrop {
 .sticker-on-scene .art, .sticker-on-scene svg { width: 100%; height: 100%; pointer-events: none; }
 .sticker-tray {
   flex: 0 0 auto;
-  height: min(22vh, 200px);
+  height: min(24vh, 220px);
   display: flex;
   gap: 2vmin;
   overflow-x: auto;

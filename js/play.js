@@ -107,17 +107,27 @@
   }
 
   // ---- Drag helpers ----
+  function hits(el, cx, cy, pad) {
+    if (!el || cx == null || cy == null) return false;
+    const r = el.getBoundingClientRect();
+    const p = pad == null ? 48 : pad;
+    return cx > r.left - p && cx < r.right + p && cy > r.top - p && cy < r.bottom + p;
+  }
+
   function makeDraggable(el, onDrop) {
-    let ox = 0, oy = 0, dragging = false, startLeft = 0, startTop = 0;
-    const home = { parent: el.parentNode, next: el.nextSibling };
+    let ox = 0, oy = 0, dragging = false, lastX = 0, lastY = 0;
+    const home = { parent: null, next: null };
     el.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
       dragging = true;
+      if (window.Leelee) Leelee.busy = true;
+      home.parent = el.parentNode;
+      home.next = el.nextSibling;
       const r = el.getBoundingClientRect();
       ox = e.clientX - r.left; oy = e.clientY - r.top;
-      startLeft = r.left; startTop = r.top;
+      lastX = e.clientX; lastY = e.clientY;
       el.classList.add("is-dragging");
       el.style.position = "fixed";
       el.style.left = r.left + "px";
@@ -130,32 +140,39 @@
     });
     el.addEventListener("pointermove", (e) => {
       if (!dragging) return;
+      lastX = e.clientX; lastY = e.clientY;
       el.style.left = (e.clientX - ox) + "px";
       el.style.top = (e.clientY - oy) + "px";
       const over = document.elementFromPoint(e.clientX, e.clientY);
       document.querySelectorAll(".drop-target").forEach((t) => {
-        t.classList.toggle("is-over", !!(over && (t === over || t.contains(over))));
+        const hit = !!(over && (t === over || t.contains(over))) || hits(t, e.clientX, e.clientY, 48);
+        t.classList.toggle("is-over", hit);
       });
     });
-    function end(e) {
-      if (!dragging) return;
-      dragging = false;
-      el.classList.remove("is-dragging");
-      document.querySelectorAll(".drop-target").forEach((t) => t.classList.remove("is-over"));
-      const result = onDrop(e.clientX, e.clientY, el);
-      if (result === "keep") {
-        // snapped; leave in place (hidden or consumed)
-        return;
-      }
-      // return home
+    function returnHome() {
       el.style.position = "";
       el.style.left = "";
       el.style.top = "";
       el.style.width = "";
       el.style.height = "";
       el.style.zIndex = "";
-      if (home.next && home.next.parentNode === home.parent) home.parent.insertBefore(el, home.next);
-      else home.parent.appendChild(el);
+      const parent = home.parent;
+      if (!parent) return;
+      if (home.next && home.next.parentNode === parent) parent.insertBefore(el, home.next);
+      else parent.appendChild(el);
+    }
+    function end(e) {
+      if (!dragging) return;
+      dragging = false;
+      if (window.Leelee) Leelee.busy = false;
+      el.classList.remove("is-dragging");
+      document.querySelectorAll(".drop-target").forEach((t) => t.classList.remove("is-over"));
+      const x = (e && e.clientX) || lastX;
+      const y = (e && e.clientY) || lastY;
+      let result;
+      try { result = onDrop(x, y, el); } catch (err) { result = "return"; }
+      if (result === "keep") return;
+      returnHome();
     }
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
@@ -206,8 +223,8 @@
       item.className = "drag-item";
       item.dataset.id = f;
       item.innerHTML = '<span class="art">' + art(f) + "</span>";
-      makeDraggable(item, (x, y, el) => onFoodDrop(el, target, animal));
       row.appendChild(item);
+      makeDraggable(item, (x, y, el) => onFoodDrop(el, target, animal, x, y));
     });
     layout.appendChild(target);
     layout.appendChild(row);
@@ -226,12 +243,12 @@
     });
   }
 
-  function onFoodDrop(el, target, animal) {
+  function onFoodDrop(el, target, animal, x, y) {
     const api = L();
-    const r = target.getBoundingClientRect();
     const er = el.getBoundingClientRect();
-    const cx = er.left + er.width / 2, cy = er.top + er.height / 2;
-    const hit = cx > r.left && cx < r.right && cy > r.top && cy < r.bottom;
+    const cx = (x != null ? x : er.left + er.width / 2);
+    const cy = (y != null ? y : er.top + er.height / 2);
+    const hit = hits(target, cx, cy, 56);
     if (!hit) return "return";
     if (el.dataset.id !== target.dataset.accept) {
       api.playSfx("boing");
@@ -261,8 +278,8 @@
     api.floatHeart(target);
     api.speakLine("yay-feed-" + animal.id, "Yummy! The " + animal.name.toLowerCase() + " loves it!");
     const finishing = api.sessionWins + 1 >= api.SESSION_GOAL;
-    const wins = winRound({ celebrateAfter: finishing ? 4200 : 0 });
-    if (wins < api.SESSION_GOAL) setTimeout(nextHelpRound, 4500);
+    const wins = winRound({ celebrateAfter: finishing ? 1800 : 0 });
+    if (wins < api.SESSION_GOAL) { const gen = api.navGen; setTimeout(() => { if (L().navGen !== gen) return; nextHelpRound(); }, 1600); }
     return "keep";
   }
 
@@ -291,9 +308,9 @@
     item.style.background = animal.color;
     item.dataset.id = need;
     item.innerHTML = '<span class="art">' + api.artHtml(animal.art) + "</span>";
-    makeDraggable(item, (x, y, el) => onHomeDrop(el, animal, need));
     layout.appendChild(row);
     layout.appendChild(item);
+    makeDraggable(item, (x, y, el) => onHomeDrop(el, animal, need, x, y));
     st.appendChild(layout);
     const homeEl = row.querySelector('.drop-target[data-accept="' + need + '"]');
     api.setHint({
@@ -309,13 +326,18 @@
     });
   }
 
-  function onHomeDrop(el, animal, need) {
+  function onHomeDrop(el, animal, need, x, y) {
     const api = L();
-    const t = underPoint(
-      (el.getBoundingClientRect().left + el.getBoundingClientRect().right) / 2,
-      (el.getBoundingClientRect().top + el.getBoundingClientRect().bottom) / 2,
-      ".drop-target"
-    );
+    const er = el.getBoundingClientRect();
+    const cx = (x != null ? x : (er.left + er.right) / 2);
+    const cy = (y != null ? y : (er.top + er.bottom) / 2);
+    let t = underPoint(cx, cy, ".drop-target");
+    if (!t) {
+      const pads = document.querySelectorAll(".drop-target");
+      for (let i = 0; i < pads.length; i++) {
+        if (hits(pads[i], cx, cy, 56)) { t = pads[i]; break; }
+      }
+    }
     if (!t) return "return";
     if (t.dataset.accept !== need) {
       api.playSfx("boing");
@@ -346,8 +368,8 @@
     api.floatHeart(t);
     api.speakLine("yay-home-" + animal.id, "Home sweet home! The " + animal.name.toLowerCase() + " is happy.");
     const finishing = api.sessionWins + 1 >= api.SESSION_GOAL;
-    const wins = winRound({ celebrateAfter: finishing ? 4200 : 0 });
-    if (wins < api.SESSION_GOAL) setTimeout(nextHelpRound, 4500);
+    const wins = winRound({ celebrateAfter: finishing ? 1800 : 0 });
+    if (wins < api.SESSION_GOAL) { const gen = api.navGen; setTimeout(() => { if (L().navGen !== gen) return; nextHelpRound(); }, 1600); }
     return "keep";
   }
 
@@ -425,8 +447,8 @@
     api.awardSticker("animal-" + animal.id);
     api.floatHeart(door);
     const finishing = api.sessionWins + 1 >= api.SESSION_GOAL;
-    const wins = winRound({ celebrateAfter: finishing ? 4200 : 0 });
-    if (wins < api.SESSION_GOAL) setTimeout(nextPeekRound, 4500);
+    const wins = winRound({ celebrateAfter: finishing ? 1800 : 0 });
+    if (wins < api.SESSION_GOAL) { const gen = api.navGen; setTimeout(() => { if (L().navGen !== gen) return; nextPeekRound(); }, 1600); }
   }
 
   // ---- Balloons ----
@@ -520,8 +542,8 @@
           const yayId = isAll ? "yay-pop-all" : (kind === "letters" ? "yay-pop-letter-" + target.id : "yay-pop-number-" + target.n);
           api.speakLine(yayId, "Yay! You popped all the balloons!");
           const finishing = api.sessionWins + 1 >= api.SESSION_GOAL;
-          const wins = winRound({ celebrateAfter: finishing ? 4200 : 0 });
-          if (wins < api.SESSION_GOAL) setTimeout(() => nextBalloonRound(kind), 4500);
+          const wins = winRound({ celebrateAfter: finishing ? 1800 : 0 });
+          if (wins < api.SESSION_GOAL) { const gen = api.navGen; setTimeout(() => { if (L().navGen !== gen) return; nextBalloonRound(kind); }, 1600); }
         } else {
           const right = sky.querySelector('.balloon-item[data-want="1"]:not(.is-pop)');
           api.setHint({
@@ -652,8 +674,8 @@
       else api.awardSticker("number-" + item.id);
       api.speakLine(yayId, T(yayId, "Beautiful! You did it!"));
       const finishing = api.sessionWins + 1 >= api.SESSION_GOAL;
-      const wins = winRound({ celebrateAfter: finishing ? 4200 : 0 });
-      if (wins < api.SESSION_GOAL) setTimeout(() => nextTraceRound(kind), 4500);
+      const wins = winRound({ celebrateAfter: finishing ? 1800 : 0 });
+      if (wins < api.SESSION_GOAL) { const gen = api.navGen; setTimeout(() => { if (L().navGen !== gen) return; nextTraceRound(kind); }, 1600); }
     });
     api.setHint({
       introId: introId,

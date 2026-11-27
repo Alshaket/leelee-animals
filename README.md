@@ -2,7 +2,7 @@
 
 A full-screen, touch-only learning game for a 2-year-old. Leo the lion guides short activities about **animal sounds**, **letters (A–Z)**, and **numbers (1–10)**. Stars and stickers celebrate every success. Nothing ever “fails.”
 
-It is a self-contained static site. After the first visit, a service worker keeps everything (including voices, sound effects, and music) cached so it works **offline**, with no external network calls.
+It is a self-contained static site. After the first visit, a service worker caches the game so it works **offline**. The app itself loads first; voices and sound effects are cached in the background as she plays, so the first opening is not blocked by a large download.
 
 Open in the tablet browser:
 

@@ -123,6 +123,7 @@
   let findAdvanceTimer = 0;
   let countAdvanceTimer = 0;
   let sessionWins = 0;
+  let navGen = 0;
   let streak = 0;
   let hintTimer6 = 0;
   let hintTimer12 = 0;
@@ -184,9 +185,15 @@
   }
 
   // ---- Audio: prefer iPad voices; otherwise bundled mp3 (Fire / no voices) ----
+  function hasSynth() {
+    try {
+      return !!(window.speechSynthesis && typeof window.speechSynthesis.getVoices === "function");
+    } catch (_) { return false; }
+  }
   function pickVoice() {
-    if (!("speechSynthesis" in window)) return null;
-    const voices = speechSynthesis.getVoices() || [];
+    if (!hasSynth()) return null;
+    let voices = [];
+    try { voices = speechSynthesis.getVoices() || []; } catch (_) { return null; }
     if (!voices.length) return null;
     const en = voices.filter((v) => /^en(-|_|$)/i.test(v.lang));
     const pool = en.length ? en : voices;
@@ -214,7 +221,7 @@
 
   function stopSpeech() {
     speakGen += 1;
-    if ("speechSynthesis" in window) {
+    if (hasSynth()) {
       try { speechSynthesis.cancel(); } catch (_) {}
     }
     if (currentAudio) {
@@ -231,7 +238,7 @@
     return Math.max(2500, words * 520 + 800);
   }
   function speakSynth(text, opts, onDone) {
-    if (!("speechSynthesis" in window) || !text) return false;
+    if (!hasSynth() || !text) return false;
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "en-US";
@@ -294,6 +301,12 @@
       clearTimeout(watch);
       if (userDone) userDone();
     }
+    duckMusic(true);
+    const origDone = onDone;
+    onDone = function () {
+      if (myGen === speakGen) duckMusic(false);
+      origDone();
+    };
     const watch = setTimeout(onDone, estimateMs(text) + 600);
     const apple = isApple();
     if (apple && preferredVoice && text) {
@@ -331,9 +344,8 @@
         src.start(0);
       }
     } catch (_) {}
-    if ("speechSynthesis" in window) {
-      refreshVoice();
-      try { speechSynthesis.getVoices(); } catch (_) {}
+    if (hasSynth()) {
+      try { refreshVoice(); speechSynthesis.getVoices(); } catch (_) {}
     }
     startMusic();
   }
@@ -405,6 +417,10 @@
   function stopMusic() {
     if (musicEl) { try { musicEl.pause(); } catch (_) {} }
   }
+  function duckMusic(on) {
+    if (!musicEl) return;
+    try { musicEl.volume = on ? 0.05 : 0.16; } catch (_) {}
+  }
   function setMusic(on) {
     musicOn = !!on;
     try { localStorage.setItem("leelee-music", musicOn ? "on" : "off"); } catch (_) {}
@@ -451,11 +467,12 @@
       hand.style.setProperty("--dy", "-80px");
     }
     clearTimeout(hintHideTimer);
-    hintHideTimer = setTimeout(hideHand, 2800);
+    hintHideTimer = setTimeout(hideHand, 5500);
   }
   function clearHintTimers() {
     clearTimeout(hintTimer6);
     clearTimeout(hintTimer12);
+    clearTimeout(hintRepeat);
     clearInterval(hintRepeat);
     hintTimer6 = 0;
     hintTimer12 = 0;
@@ -466,31 +483,38 @@
     hintSpec = null;
     hideHand();
   }
+  function isBusy() {
+    return !!(window.Leelee && Leelee.busy);
+  }
   function armIdle(spec) {
     clearHintTimers();
     if (!spec) return;
+    // Point at the target quickly, even while Leo is still talking.
     hintTimer6 = setTimeout(() => {
       if (hintSpec !== spec) return;
+      showHand(spec);
+    }, 4000);
+    function sayShort() {
+      if (hintSpec !== spec || isBusy()) return;
       leoTalk();
       showHand(spec);
       const id = spec.shortId || spec.id;
       const text = spec.shortText || spec.text || line(id);
       if (id || text) speak(id, text);
-    }, 6000);
-    hintTimer12 = setTimeout(() => {
-      if (hintSpec !== spec) return;
+    }
+    function sayLong() {
+      if (hintSpec !== spec || isBusy()) return;
       leoTalk();
       showHand(spec);
       const id = spec.longId || spec.shortId || spec.id;
       const text = spec.longText || spec.shortText || spec.text || line(id);
       if (id || text) speak(id, text);
-      hintRepeat = setInterval(() => {
-        if (hintSpec !== spec) return;
-        leoTalk();
-        showHand(spec);
-        if (id || text) speak(id, text);
-      }, 12000);
-    }, 12000);
+    }
+    hintTimer12 = setTimeout(sayShort, 7000);
+    hintRepeat = setTimeout(function longThenRepeat() {
+      sayLong();
+      hintRepeat = setInterval(sayLong, 12000);
+    }, 13000);
   }
   function setHint(spec) {
     clearHint();
@@ -499,18 +523,11 @@
     const skipIntro = hintSpec.speakNow === false;
     const introId = skipIntro ? null : (hintSpec.introId || hintSpec.id);
     const introText = skipIntro ? "" : (hintSpec.introText || hintSpec.text || line(introId));
-    let armed = false;
-    function tryArm() {
-      if (hintSpec !== spec || armed) return;
-      armed = true;
-      armIdle(spec);
-    }
+    // Always start the visual hint clock now so a long intro does not delay the hand.
+    armIdle(spec);
     if (introId || introText) {
       leoTalk();
-      speak(introId, introText, { onend: tryArm });
-      setTimeout(tryArm, estimateMs(introText) + 800);
-    } else {
-      armIdle(spec);
+      speak(introId, introText);
     }
   }
 
@@ -547,6 +564,7 @@
 
   function showScreen(name) {
     currentScreen = name;
+    navGen += 1;
     Object.keys(SCREEN_IDS).forEach((key) => {
       const el = SCREEN_IDS[key];
       const on = key === name;
@@ -915,7 +933,10 @@
     speakLine("yay-count-" + item.n, "Yay! You counted " + item.word.toLowerCase() + "!", { pitch: 1.2, rate: 0.8 });
     sessionWins += 1;
     clearTimeout(countAdvanceTimer);
+    const countGen = navGen;
     countAdvanceTimer = setTimeout(() => {
+      if (countGen !== navGen) return;
+      if ((els.grownups && !els.grownups.hidden) || (els.btnHome && els.btnHome.classList.contains("is-holding"))) return;
       if (sessionWins >= SESSION_GOAL) {
         showCelebrate();
       } else {
@@ -925,7 +946,7 @@
         buildNumberExplore();
         showScreen("explore");
       }
-    }, 2600);
+    }, 1600);
   }
 
   // ---- Find it (animals, letters, or numbers) ----
@@ -1063,10 +1084,13 @@
       findRound += 1;
       sessionWins += 1;
       clearTimeout(findAdvanceTimer);
+      const gen = navGen;
       findAdvanceTimer = setTimeout(() => {
+        if (gen !== navGen) return;
+        if ((els.grownups && !els.grownups.hidden) || (els.btnHome && els.btnHome.classList.contains("is-holding"))) return;
         if (sessionWins >= SESSION_GOAL) showCelebrate();
         else startFindRound();
-      }, more ? 4200 : 3600);
+      }, more ? 1600 : 1400);
     } else {
       btn.classList.remove("is-wrong");
       void btn.offsetWidth;
@@ -1153,7 +1177,8 @@
   function dropTraySticker(item, ev) {
     const sr = els.stickerScene.getBoundingClientRect();
     const x = ev.clientX, y = ev.clientY;
-    if (x < sr.left || x > sr.right || y < sr.top || y > sr.bottom) return;
+    const pad = 36;
+    if (x < sr.left - pad || x > sr.right + pad || y < sr.top - pad || y > sr.bottom + pad) return;
     const pctX = ((x - sr.left) / sr.width) * 100 - 8;
     const pctY = ((y - sr.top) / sr.height) * 100 - 8;
     placeSceneSticker(item, Math.max(0, Math.min(84, pctX)), Math.max(0, Math.min(80, pctY)));
@@ -1356,9 +1381,11 @@
     e.preventDefault();
   }, { passive: false });
 
-  if ("speechSynthesis" in window) {
-    refreshVoice();
-    speechSynthesis.addEventListener("voiceschanged", refreshVoice);
+  if (hasSynth()) {
+    try {
+      refreshVoice();
+      if (speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged", refreshVoice);
+    } catch (_) {}
   }
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
@@ -1406,6 +1433,7 @@
     set sessionWins(v) { sessionWins = v; },
     get lastActivity() { return lastActivity; },
     set lastActivity(v) { lastActivity = v; },
+    get navGen() { return navGen; },
     addWin: function (opts) {
       sessionWins += 1;
       if (sessionWins >= SESSION_GOAL) {
@@ -1415,7 +1443,8 @@
       }
       return sessionWins;
     },
-    line: line, speakLine: speakLine, speakJoin: speakJoin, estimateMs: estimateMs
+    line: line, speakLine: speakLine, speakJoin: speakJoin, estimateMs: estimateMs,
+    busy: false
   };
 
   showScreen("start");

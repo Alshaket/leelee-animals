@@ -1,6 +1,6 @@
-/* Leelee's World — offline precache v6 */
-const CACHE = "leelee-world-v6";
-const ASSETS = [
+/* Leelee's World — offline precache v7 (core first, audio lazy) */
+const CACHE = "leelee-world-v7";
+const CORE = [
   "./",
   "./index.html",
   "./styles.css",
@@ -12,6 +12,25 @@ const ASSETS = [
   "./icon-192.png",
   "./icon-512.png",
   "./apple-touch-icon.png",
+  "./audio/bgm.mp3",
+  "./audio/hi.mp3",
+  "./audio/intro-home.mp3",
+  "./audio/home-short.mp3",
+  "./audio/home-long.mp3",
+  "./audio/sfx-pop.mp3",
+  "./audio/sfx-boing.mp3",
+  "./audio/sfx-chime.mp3",
+  "./audio/sfx-sparkle.mp3",
+  "./audio/sfx-fanfare.mp3",
+  "./audio/sfx-whoosh.mp3",
+  "./audio/sfx-balloon.mp3",
+  "./audio/sfx-plop.mp3",
+  "./audio/great-job.mp3",
+  "./audio/intro-grownups.mp3",
+  "./audio/music-is-on.mp3",
+  "./audio/music-is-off.mp3"
+];
+const AUDIO = [
   "./audio/animal-cat.mp3",
   "./audio/animal-chicken.mp3",
   "./audio/animal-cow.mp3",
@@ -1030,7 +1049,7 @@ const ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE).then((cache) => cache.addAll(CORE)).then(() => self.skipWaiting())
   );
 });
 
@@ -1038,7 +1057,20 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    ).then(() => self.clients.claim()).then(() => {
+      // Fill in voices and SFX in the background. Failures are ignored so a
+      // missing file cannot block the whole cache the way addAll would.
+      caches.open(CACHE).then(async (cache) => {
+        for (let i = 0; i < AUDIO.length; i++) {
+          const url = AUDIO[i];
+          try {
+            if (await cache.match(url)) continue;
+            const res = await fetch(url, { cache: "no-cache" });
+            if (res && res.ok) await cache.put(url, res);
+          } catch (_) {}
+        }
+      });
+    })
   );
 });
 
@@ -1056,7 +1088,7 @@ self.addEventListener("fetch", (event) => {
           caches.open(CACHE).then((cache) => cache.put(req, copy));
         }
         return res;
-      }).catch(() => caches.match("./index.html"));
+      }).catch(() => cached || caches.match("./index.html"));
     })
   );
 });
